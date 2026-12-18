@@ -1,0 +1,27 @@
+# Third-Party Licenses & Notices
+
+This project includes or depends on the following third-party open-source assets and packages. Each component remains subject to its respective license.
+
+## Included in Repository
+
+### 1. Poly Haven 3D Models & PBR Textures
+- **Source**: [Poly Haven](https://polyhaven.com/)
+- **Location**: `unity/Assets/_HachimiWorld/Models/CC0/`, `unity/Assets/_HachimiWorld/Textures/PBR/`
+- **License**: [CC0 1.0 Universal (Public Domain Dedication)](https://creativecommons.org/publicdomain/zero/1.0/)
+
+### 2. LXGW WenKai Lite (霞鹜文楷 Lite)
+- **Author**: LXGW (落霞孤鹜)
+- **Source**: [lxgw/LxgwWenKai-Lite](https://github.com/lxgw/LxgwWenKai-Lite)
+- **Location**: `unity/Assets/_HachimiWorld/Fonts/LXGWWenKaiLite-Medium.ttf`
+- **License**: [SIL Open Font License 1.1 (OFL-1.1)](https://openfontlicense.org/)
+
+---
+
+## Restored via VRChat Creator Companion (VPM) — Not Redistributed Here
+
+The following packages are listed in `unity/Packages/vpm-manifest.json` and automatically fetched by VRChat Creator Companion (VCC) upon opening the project:
+
+- **VRChat SDK - Base / Worlds** (`com.vrchat.base`, `com.vrchat.worlds`) — VRChat SDK License / Terms of Service
+- **AudioLink** (`com.llealloo.audiolink`) — MIT License
+- **ProTV 3 & ArchiTech SDK / VideoPlayerShim** (`dev.architech.protv`, `dev.architech.sdk`, `dev.architech.videoplayershim`) — ArchiTech / ProTV License
+- **VRWorldToolkit** (`dev.onevr.vrworldtoolkit`) — MIT License

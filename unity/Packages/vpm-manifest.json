@@ -1,0 +1,68 @@
+{
+  "dependencies": {
+    "com.vrchat.base": {
+      "version": "3.10.7"
+    },
+    "com.vrchat.worlds": {
+      "version": "3.10.7"
+    },
+    "com.vrchat.core.vpm-resolver": {
+      "version": "0.1.29"
+    },
+    "com.llealloo.audiolink": {
+      "version": "3.1.2"
+    },
+    "dev.onevr.vrworldtoolkit": {
+      "version": "3.5.1"
+    },
+    "dev.architech.protv": {
+      "version": "3.0.0-beta.31"
+    },
+    "dev.architech.videoplayershim": {
+      "version": "1.7.0"
+    }
+  },
+  "locked": {
+    "com.vrchat.base": {
+      "version": "3.10.7",
+      "dependencies": {}
+    },
+    "com.vrchat.worlds": {
+      "version": "3.10.7",
+      "dependencies": {
+        "com.vrchat.base": "3.10.7"
+      }
+    },
+    "com.vrchat.core.vpm-resolver": {
+      "version": "0.1.29",
+      "dependencies": {}
+    },
+    "com.llealloo.audiolink": {
+      "version": "3.1.2",
+      "dependencies": {}
+    },
+    "dev.onevr.vrworldtoolkit": {
+      "version": "3.5.1",
+      "dependencies": {}
+    },
+    "dev.architech.protv": {
+      "version": "3.0.0-beta.31",
+      "dependencies": {
+        "com.vrchat.worlds": "^3.10.4",
+        "dev.architech.sdk": ">=0.21.3 <1"
+      }
+    },
+    "dev.architech.sdk": {
+      "version": "0.24.0",
+      "dependencies": {
+        "com.vrchat.worlds": "^3.10.4"
+      }
+    },
+    "dev.architech.videoplayershim": {
+      "version": "1.7.0",
+      "dependencies": {
+        "com.vrchat.worlds": "^3.3"
+      }
+    }
+  }
+}
