@@ -74,10 +74,6 @@ namespace HachimiWorld
         {
             _idleTimer = 0f;
             SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetStartDrawing));
-            if (clickAudio != null)
-            {
-                clickAudio.Play();
-            }
         }
 
         public override void OnPickupUseUp()

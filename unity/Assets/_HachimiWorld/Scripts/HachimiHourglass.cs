@@ -70,11 +70,6 @@ namespace HachimiWorld
             _sandProgress = Mathf.Clamp(1.0f - _sandProgress, 0.02f, 0.92f);
             if (_sandProgress > 0.85f) _sandProgress = 0.02f;
 
-            if (flipAudio != null && flipAudio.clip != null)
-            {
-                flipAudio.pitch = _isFlipped ? 1.05f : 0.95f;
-                flipAudio.PlayOneShot(flipAudio.clip, 0.38f);
-            }
             ApplySandVisuals();
             UpdateInteractionText();
         }

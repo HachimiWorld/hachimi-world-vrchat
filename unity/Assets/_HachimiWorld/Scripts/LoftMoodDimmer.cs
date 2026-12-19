@@ -101,11 +101,7 @@ namespace HachimiWorld
                 if (buttonLabel != null) buttonLabel.text = "阁楼灯光：助眠星空";
             }
 
-            if (!silent && clickAudio != null && clickAudio.clip != null)
-            {
-                clickAudio.pitch = _loftMode == 0 ? 1.04f : (_loftMode == 1 ? 0.94f : 0.84f);
-                clickAudio.PlayOneShot(clickAudio.clip, 0.40f);
-            }
+            // Visual-only dimmer toggle
         }
 
         public int GetLoftMode() => _loftMode;

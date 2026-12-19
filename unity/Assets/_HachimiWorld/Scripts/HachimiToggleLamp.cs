@@ -79,11 +79,7 @@ namespace HachimiWorld
                 }
             }
 
-            if (!silent && clickAudio != null && clickAudio.clip != null)
-            {
-                clickAudio.pitch = _mode == 1 ? 1.10f : (_mode == 2 ? 0.82f : 0.96f);
-                clickAudio.PlayOneShot(clickAudio.clip, 0.36f);
-            }
+            // Visual-only lamp toggle
         }
 
         public int GetMode() => _mode;

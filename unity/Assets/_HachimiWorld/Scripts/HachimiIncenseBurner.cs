@@ -68,11 +68,7 @@ namespace HachimiWorld
         {
             _isLit = !_isLit;
             if (_isLit) _burnRemaining = 180f;
-            if (toggleAudio != null && toggleAudio.clip != null)
-            {
-                toggleAudio.pitch = _isLit ? 1.08f : 0.84f;
-                toggleAudio.PlayOneShot(toggleAudio.clip, 0.42f);
-            }
+            // Visual-only incense toggle
             ApplySmokeState();
             UpdateInteractionText();
         }

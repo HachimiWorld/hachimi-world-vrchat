@@ -109,11 +109,6 @@ namespace HachimiWorld
         public void NetPlaySnowglobeFx()
         {
             _shakeCount++;
-            if (chimeAudio != null && chimeAudio.clip != null)
-            {
-                chimeAudio.pitch = UnityEngine.Random.Range(0.97f, 1.04f);
-                chimeAudio.PlayOneShot(chimeAudio.clip, 0.85f);
-            }
             if (innerSnowParticles != null)
             {
                 innerSnowParticles.Play();

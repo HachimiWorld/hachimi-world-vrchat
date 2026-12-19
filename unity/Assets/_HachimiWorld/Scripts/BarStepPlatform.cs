@@ -81,11 +81,7 @@ namespace HachimiWorld
                 if (buttonLabel != null) buttonLabel.text = "增高踏台：+60 cm";
             }
 
-            if (!silent && clickAudio != null && clickAudio.clip != null)
-            {
-                clickAudio.pitch = _stepLevel == 0 ? 0.88f : (_stepLevel == 1 ? 1.02f : 1.14f);
-                clickAudio.PlayOneShot(clickAudio.clip, 0.48f);
-            }
+            // Visual-only local step height toggle
         }
 
         public int GetStepLevel() => _stepLevel;

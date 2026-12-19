@@ -85,11 +85,6 @@ namespace HachimiWorld
         public void ToggleHearth()
         {
             _isLit = !_isLit;
-            if (toggleAudio != null && toggleAudio.clip != null)
-            {
-                toggleAudio.pitch = _isLit ? 0.82f : 0.66f;
-                toggleAudio.PlayOneShot(toggleAudio.clip, 0.45f);
-            }
             ApplyEmberState();
             UpdateInteractionText();
         }

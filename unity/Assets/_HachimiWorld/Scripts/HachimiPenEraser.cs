@@ -55,10 +55,6 @@ namespace HachimiWorld
             }
 
             _clearCount++;
-            if (clickAudio != null)
-            {
-                clickAudio.Play();
-            }
             if (buttonLabel != null)
             {
                 buttonLabel.text = "已清空";

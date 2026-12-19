@@ -135,7 +135,6 @@ namespace HachimiWorld
             {
                 _sipStage = 3;
                 ApplyLiquidVisual();
-                SendCustomNetworkEvent(NetworkEventTarget.All, nameof(NetPlayCheersFx));
             }
         }
 
@@ -166,12 +165,7 @@ namespace HachimiWorld
 
         public void NetPlaySipFx()
         {
-            if (sipAudio != null && sipAudio.clip != null)
-            {
-                sipAudio.pitch = UnityEngine.Random.Range(0.95f, 1.06f);
-                sipAudio.PlayOneShot(sipAudio.clip, 0.85f);
-            }
-            // Sprint 13 S13.3: Delicate warm champagne-gold "干杯 / Cheers!" sparkle puff on every sip!
+            // Quiet sip: sparkle puff + liquid level drop (clink SFX reserved for two-glass cheers)
             if (cheersParticles != null)
             {
                 cheersParticles.Emit(8);
@@ -185,7 +179,7 @@ namespace HachimiWorld
             if (clinkAudio != null && clinkAudio.clip != null)
             {
                 clinkAudio.pitch = UnityEngine.Random.Range(0.96f, 1.05f);
-                clinkAudio.PlayOneShot(clinkAudio.clip, 0.92f);
+                clinkAudio.PlayOneShot(clinkAudio.clip, 0.50f);
             }
             if (cheersParticles != null)
             {

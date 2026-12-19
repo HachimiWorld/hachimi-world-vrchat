@@ -118,11 +118,6 @@ namespace HachimiWorld
 
             _wishCount++;
             _bellSwingTimer = 2.6f;
-            if (wishChimeAudio != null && wishChimeAudio.clip != null)
-            {
-                wishChimeAudio.pitch = UnityEngine.Random.Range(0.98f, 1.03f);
-                wishChimeAudio.PlayOneShot(wishChimeAudio.clip, 0.85f);
-            }
             if (wishSparkleParticles != null)
             {
                 wishSparkleParticles.Play();

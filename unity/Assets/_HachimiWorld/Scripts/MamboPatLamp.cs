@@ -149,10 +149,7 @@ namespace HachimiWorld
                 }
             }
 
-            if (chimeAudio != null)
-            {
-                chimeAudio.Play();
-            }
+            // Visual-only color cycling (kept silent to avoid cluttering the listening room)
         }
     }
 }

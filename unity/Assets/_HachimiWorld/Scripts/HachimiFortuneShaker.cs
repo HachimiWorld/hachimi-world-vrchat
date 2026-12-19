@@ -206,17 +206,13 @@ namespace HachimiWorld
             if (shakeAudio != null && shakeAudio.clip != null)
             {
                 shakeAudio.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
-                shakeAudio.PlayOneShot(shakeAudio.clip, 0.90f);
+                shakeAudio.PlayOneShot(shakeAudio.clip, 0.55f);
             }
 
             bool jackpot = _isJackpot != null && _fortuneIndex >= 0 && _fortuneIndex < _isJackpot.Length && _isJackpot[_fortuneIndex];
-            if (jackpot)
+            if (jackpot && celebrationParticles != null)
             {
-                if (celebrationParticles != null) celebrationParticles.Play();
-                if (jackpotChimeAudio != null && jackpotChimeAudio.clip != null)
-                {
-                    jackpotChimeAudio.PlayOneShot(jackpotChimeAudio.clip, 0.55f);
-                }
+                celebrationParticles.Play();
             }
         }
 

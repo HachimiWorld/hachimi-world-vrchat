@@ -65,11 +65,6 @@ namespace HachimiWorld
         {
             _presetIndex = (_presetIndex + 1) % _presetYaws.Length;
             ApplyPresetTargets();
-            if (gearClickAudio != null && gearClickAudio.clip != null)
-            {
-                gearClickAudio.pitch = 0.92f + 0.06f * _presetIndex;
-                gearClickAudio.PlayOneShot(gearClickAudio.clip, 0.48f);
-            }
             UpdateInteractionText();
         }
 

@@ -49,11 +49,6 @@ namespace HachimiWorld
             if (_isBrewing)
             {
                 _brewCount++;
-                if (pourAudio != null && pourAudio.clip != null)
-                {
-                    pourAudio.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
-                    pourAudio.PlayOneShot(pourAudio.clip, 0.42f);
-                }
             }
             ApplySteamState();
         }

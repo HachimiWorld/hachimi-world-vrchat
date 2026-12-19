@@ -170,11 +170,7 @@ namespace HachimiWorld
                 starCoreRenderer.SetPropertyBlock(_coreMpb);
             }
 
-            if (!silent && changed && toggleChimeAudio != null && toggleChimeAudio.clip != null)
-            {
-                toggleChimeAudio.pitch = _themeMode == 0 ? 0.86f : (0.98f + _themeMode * 0.08f);
-                toggleChimeAudio.PlayOneShot(toggleChimeAudio.clip, 0.40f);
-            }
+            // Visual-only toggle
         }
 
         public int GetThemeMode() => _themeMode;

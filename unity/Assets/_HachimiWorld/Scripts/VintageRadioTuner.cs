@@ -58,12 +58,6 @@ namespace HachimiWorld
 
         public void TuneNextChannel()
         {
-            if (clickAudio != null && clickAudio.clip != null)
-            {
-                clickAudio.pitch = UnityEngine.Random.Range(0.95f, 1.08f);
-                clickAudio.PlayOneShot(clickAudio.clip, 0.55f);
-            }
-
             _channel = (_channel + 1) % 5;
             if (environmentController != null)
             {

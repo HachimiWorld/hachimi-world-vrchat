@@ -56,11 +56,6 @@ namespace HachimiWorld
             _isOpen = !_isOpen;
             RequestSerialization();
             UpdateInteractionText();
-            if (hingeClickAudio != null && hingeClickAudio.clip != null)
-            {
-                hingeClickAudio.pitch = _isOpen ? 1.06f : 0.86f;
-                hingeClickAudio.PlayOneShot(hingeClickAudio.clip, 0.38f);
-            }
         }
 
         public override void OnDeserialization()

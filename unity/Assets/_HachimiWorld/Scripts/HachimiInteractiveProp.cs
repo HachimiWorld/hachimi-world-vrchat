@@ -173,11 +173,6 @@ namespace HachimiWorld
         {
             _reactionCount++;
             _bounceTimer = 0f;
-            if (reactionAudio != null)
-            {
-                reactionAudio.pitch = UnityEngine.Random.Range(0.96f, 1.05f);
-                reactionAudio.Play();
-            }
         }
 
         public int GetReactionCount()

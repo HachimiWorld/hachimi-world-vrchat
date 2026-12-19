@@ -132,11 +132,6 @@ namespace HachimiWorld
         private void PlayTapFx()
         {
             _bounceTimer = 0.65f;
-            if (chimeAudio != null && chimeAudio.clip != null)
-            {
-                chimeAudio.pitch = UnityEngine.Random.Range(0.96f, 1.05f);
-                chimeAudio.PlayOneShot(chimeAudio.clip, 0.72f);
-            }
             if (celebrationParticles != null)
             {
                 celebrationParticles.Play();

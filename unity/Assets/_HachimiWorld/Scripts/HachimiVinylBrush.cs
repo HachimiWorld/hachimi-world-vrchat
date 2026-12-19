@@ -51,12 +51,6 @@ namespace HachimiWorld
             _sweepTimer = 0f;
             _sweepCount++;
 
-            if (brushAudio != null && brushAudio.clip != null)
-            {
-                brushAudio.pitch = 1.18f;
-                brushAudio.PlayOneShot(brushAudio.clip, 0.55f);
-            }
-
             if (antiStaticSparkles != null)
             {
                 antiStaticSparkles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);

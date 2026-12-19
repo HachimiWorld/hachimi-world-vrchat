@@ -59,10 +59,6 @@ namespace HachimiWorld
             if (now.Minute == 0 && now.Second <= 2 && now.Hour != _lastChimedHour)
             {
                 _lastChimedHour = now.Hour;
-                if (hourlyChimeAudio != null)
-                {
-                    hourlyChimeAudio.Play();
-                }
             }
         }
 
