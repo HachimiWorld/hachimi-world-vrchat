@@ -4816,8 +4816,12 @@ namespace HachimiWorld.Editor
                 // ProTV 3 real serialized field for 2D stereo default is "startWith2DAudio" ("audio3d" is [NonSerialized]!)
                 SetBoolIfFound(so, "startWith2DAudio", true);
                 SetBoolIfFound(so, "playVideoAfterLoad", true);
-                SetBoolIfFound(so, "retryUsingAlternateUrl", true);
-                SetBoolIfFound(so, "preferAlternateUrlForQuest", true);
+                SetFloatIfFound(so, "bufferDelayAfterLoad", 1.0f);
+                SetFloatIfFound(so, "maxAllowedLoadingTime", 15.0f);
+                SetBoolIfFound(so, "retryUsingAlternateUrl", false);
+                SetBoolIfFound(so, "preferAlternateUrlForQuest", false);
+                SerializedProperty retryProp = so.FindProperty("defaultRetryCount");
+                if (retryProp != null) retryProp.intValue = 0;
                 so.ApplyModifiedPropertiesWithoutUndo();
                 UdonSharpEditorUtility.CopyProxyToUdon(tv);
             }
@@ -9914,6 +9918,32 @@ namespace HachimiWorld.Editor
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
             Debug.Log($"[HachimiCopywriting] PATCH_DONE textChanges={textChanges} interactChanges={interactChanges}");
+        }
+
+        [MenuItem("HachimiWorld/Patch Playback Reliability In Scene")]
+        public static void ApplyPlaybackReliabilityPatch()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            TVManager tv = Object.FindObjectOfType<TVManager>(true);
+            if (tv == null)
+            {
+                Debug.LogError("[HachimiPlaybackPatch] TVManager not found in MainLounge.unity!");
+                return;
+            }
+            SerializedObject so = new SerializedObject(tv);
+            SetFloatIfFound(so, "bufferDelayAfterLoad", 1.0f);
+            SetFloatIfFound(so, "maxAllowedLoadingTime", 15.0f);
+            SetBoolIfFound(so, "retryUsingAlternateUrl", false);
+            SetBoolIfFound(so, "preferAlternateUrlForQuest", false);
+            SerializedProperty retryProp = so.FindProperty("defaultRetryCount");
+            if (retryProp != null) retryProp.intValue = 0;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            UdonSharpEditorUtility.CopyProxyToUdon(tv);
+            EditorUtility.SetDirty(tv);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[HachimiPlaybackPatch] PATCH_DONE maxAllowedLoadingTime=15 retryUsingAlternateUrl=false preferAlternateUrlForQuest=false defaultRetryCount=0");
         }
 
         private static void WriteResult(string text)

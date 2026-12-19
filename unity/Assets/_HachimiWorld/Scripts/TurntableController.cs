@@ -342,6 +342,9 @@ namespace HachimiWorld
                 record = other.GetComponentInParent<VinylRecordItem>();
             }
             if (record == null) return;
+            // Only the player who owns/dropped this vinyl should trigger playback,
+            // preventing all N clients in a multiplayer room from racing ChangeMedia() simultaneously!
+            if (!Networking.IsOwner(record.gameObject)) return;
 
             AcceptDroppedVinyl(record);
         }
@@ -864,6 +867,10 @@ namespace HachimiWorld
             if (_trackEpoch != _lastLoadedTrackEpoch)
             {
                 _lastLoadedTrackEpoch = _trackEpoch;
+                if (playerBridge != null)
+                {
+                    playerBridge.CancelPendingMediaFromRemote();
+                }
                 if (_isCustomUrl)
                 {
                     ClearNowPlayingCoverToPlaceholder();
