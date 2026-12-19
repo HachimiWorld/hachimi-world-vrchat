@@ -49,7 +49,7 @@ namespace HachimiWorld
 
         private void Start()
         {
-            InteractionText = "摇签";
+            InteractionText = "使用";
             InitFortuneTable();
             if (shakerBoxTransform != null)
             {

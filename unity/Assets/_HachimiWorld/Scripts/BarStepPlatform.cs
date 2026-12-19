@@ -67,17 +67,17 @@ namespace HachimiWorld
 
             if (_stepLevel == 0)
             {
-                InteractionText = "开启增高踏台（+35 cm）";
+                InteractionText = "使用";
                 if (buttonLabel != null) buttonLabel.text = "增高踏台：关";
             }
             else if (_stepLevel == 1)
             {
-                InteractionText = "调高增高踏台（+60 cm）";
+                InteractionText = "使用";
                 if (buttonLabel != null) buttonLabel.text = "增高踏台：+35 cm";
             }
             else
             {
-                InteractionText = "收起增高踏台";
+                InteractionText = "使用";
                 if (buttonLabel != null) buttonLabel.text = "增高踏台：+60 cm";
             }
 

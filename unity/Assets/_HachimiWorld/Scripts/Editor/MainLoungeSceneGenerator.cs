@@ -6585,10 +6585,10 @@ namespace HachimiWorld.Editor
             // Invisible precision BoxCollider hotspots aligned 1:1 to the 1.52m x 0.855m printed plate!
             var hotspots = new (string name, Vector3 lPos, Vector3 size, string ev, string interactTxt)[]
             {
-                ("Btn_WebPortal_Tab0",      new Vector3(-0.2969f, -0.3540f, -0.014f), new Vector3(0.285f, 0.080f, 0.028f), "ShowPage0",        "查看简介"),
-                ("Btn_WebPortal_Tab1",      new Vector3( 0.0000f, -0.3540f, -0.014f), new Vector3(0.245f, 0.080f, 0.028f), "ShowPage1",        "查看客户端"),
-                ("Btn_WebPortal_Tab2",      new Vector3( 0.2969f, -0.3540f, -0.014f), new Vector3(0.245f, 0.080f, 0.028f), "ShowPage2",        "查看开源信息"),
-                ("Btn_WebPortal_SelectUrl", new Vector3( 0.3829f, -0.1558f, -0.014f), new Vector3(0.335f, 0.068f, 0.028f), "SelectUrlForCopy", "选中网址"),
+                ("Btn_WebPortal_Tab0",      new Vector3(-0.2969f, -0.3540f, -0.014f), new Vector3(0.285f, 0.080f, 0.028f), "ShowPage0",        "使用"),
+                ("Btn_WebPortal_Tab1",      new Vector3( 0.0000f, -0.3540f, -0.014f), new Vector3(0.245f, 0.080f, 0.028f), "ShowPage1",        "使用"),
+                ("Btn_WebPortal_Tab2",      new Vector3( 0.2969f, -0.3540f, -0.014f), new Vector3(0.245f, 0.080f, 0.028f), "ShowPage2",        "使用"),
+                ("Btn_WebPortal_SelectUrl", new Vector3( 0.3829f, -0.1558f, -0.014f), new Vector3(0.335f, 0.068f, 0.028f), "SelectUrlForCopy", "使用"),
             };
 
             foreach (var h in hotspots)
@@ -6771,8 +6771,8 @@ namespace HachimiWorld.Editor
             pickup.orientation = VRC_Pickup.PickupOrientation.Any;
             pickup.pickupable = true;
             pickup.proximity = 2.0f;
-            pickup.InteractionText = "拿起手机";
-            pickup.UseText = "切换页面";
+            pickup.InteractionText = "";
+            pickup.UseText = "使用";
 
             phone.AddComponent<VRCObjectSync>();
 
@@ -6847,7 +6847,7 @@ namespace HachimiWorld.Editor
             UdonSharpEditorUtility.CopyProxyToUdon(zoneCtrl);
 
             SimpleInteractButton sib = btnHolder.AddUdonSharpComponent<SimpleInteractButton>();
-            sib.InteractionText = "切换房内音乐";
+            sib.InteractionText = "使用";
             SerializedObject soSib = new SerializedObject(sib);
             soSib.FindProperty("targetBehaviour").objectReferenceValue = zoneCtrl;
             soSib.FindProperty("eventName").stringValue = "ToggleLocalMusicIn404";
@@ -7123,7 +7123,7 @@ namespace HachimiWorld.Editor
             VRCPickup pickup = drink.AddComponent<VRCPickup>();
             pickup.AutoHold = VRC_Pickup.AutoHoldMode.Yes;
             pickup.orientation = VRC_Pickup.PickupOrientation.Grip;
-            pickup.UseText = "喝一口 / 续杯";
+            pickup.UseText = "使用";
             drink.AddComponent<VRCObjectSync>();
 
             AudioSource sipSrc = CreateOneShotAudioSource(drink, "Assets/_HachimiWorld/Audio/SFX/Sfx_DrinkSip.wav", 0.85f, 6.5f);
@@ -7253,7 +7253,7 @@ namespace HachimiWorld.Editor
                 VRCPickup pickup = gs.AddComponent<VRCPickup>();
                 pickup.AutoHold = VRC_Pickup.AutoHoldMode.Yes;
                 pickup.orientation = VRC_Pickup.PickupOrientation.Grip;
-                pickup.UseText = "切换应援棒颜色";
+                pickup.UseText = "使用";
                 gs.AddComponent<VRCObjectSync>();
 
                 // Shimmering ribbon TrailRenderer mounted at the glowing dome tip
@@ -8368,7 +8368,7 @@ namespace HachimiWorld.Editor
             VRCPickup pickup = globe.AddComponent<VRCPickup>();
             pickup.AutoHold = VRC_Pickup.AutoHoldMode.Yes;
             pickup.orientation = VRC_Pickup.PickupOrientation.Grip;
-            pickup.UseText = "摇一摇圣诞雪花球";
+            pickup.UseText = "使用";
             globe.AddComponent<VRCObjectSync>();
 
             // Tiny swirling soft white snowflakes inside the crystal glass dome!

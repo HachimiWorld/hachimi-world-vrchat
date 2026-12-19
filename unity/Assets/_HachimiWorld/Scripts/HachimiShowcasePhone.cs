@@ -184,13 +184,7 @@ namespace HachimiWorld
 
         private void UpdateInteractionText()
         {
-            int idx = slideTextures != null && slideTextures.Length > 0
-                ? Mathf.Clamp(_slideIndex, 0, slideTextures.Length - 1)
-                : 0;
-            if (idx == 0) InteractionText = "拿起手机（主页）";
-            else if (idx == 1) InteractionText = "拿起手机（播放页）";
-            else if (idx == 2) InteractionText = "拿起手机（歌词页）";
-            else InteractionText = "拿起手机（下载与官网）";
+            InteractionText = "使用";
         }
     }
 }

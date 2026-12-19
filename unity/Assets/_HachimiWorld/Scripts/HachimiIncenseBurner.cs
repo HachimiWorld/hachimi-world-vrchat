@@ -88,9 +88,7 @@ namespace HachimiWorld
 
         private void UpdateInteractionText()
         {
-            InteractionText = _isLit
-                ? "熄灭线香"
-                : "点燃线香";
+            InteractionText = "使用";
         }
 
         public bool IsLit() => _isLit;

@@ -94,10 +94,10 @@ namespace HachimiWorld
             _appliedMode = _themeMode;
             bool isOn = _themeMode > 0;
 
-            if (_themeMode == 0) InteractionText = "开启星空投影：星座";
-            else if (_themeMode == 1) InteractionText = "切换星空投影：极光";
-            else if (_themeMode == 2) InteractionText = "切换星空投影：萤火";
-            else InteractionText = "关闭星空投影";
+            if (_themeMode == 0) InteractionText = "使用";
+            else if (_themeMode == 1) InteractionText = "使用";
+            else if (_themeMode == 2) InteractionText = "使用";
+            else InteractionText = "使用";
 
             Color spotCol = new Color(1.0f, 0.88f, 0.61f, 1f);
             float spotInt = 5.2f;

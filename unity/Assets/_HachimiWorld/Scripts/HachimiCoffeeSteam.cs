@@ -21,7 +21,7 @@ namespace HachimiWorld
 
         private void Start()
         {
-            InteractionText = "冲泡手冲咖啡";
+            InteractionText = "使用";
             ApplySteamState();
         }
 
@@ -55,9 +55,7 @@ namespace HachimiWorld
 
         private void ApplySteamState()
         {
-            InteractionText = _isBrewing
-                ? "停止冲泡"
-                : "冲泡手冲咖啡";
+            InteractionText = "使用";
             if (steamParticles != null)
             {
                 if (_isBrewing)

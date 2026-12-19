@@ -87,17 +87,17 @@ namespace HachimiWorld
 
             if (_loftMode == 0)
             {
-                InteractionText = "切换阁楼灯光：微醺暖光";
+                InteractionText = "使用";
                 if (buttonLabel != null) buttonLabel.text = "阁楼灯光：明亮阅读";
             }
             else if (_loftMode == 1)
             {
-                InteractionText = "切换阁楼灯光：助眠星空";
+                InteractionText = "使用";
                 if (buttonLabel != null) buttonLabel.text = "阁楼灯光：微醺暖光";
             }
             else
             {
-                InteractionText = "切换阁楼灯光：明亮阅读";
+                InteractionText = "使用";
                 if (buttonLabel != null) buttonLabel.text = "阁楼灯光：助眠星空";
             }
 

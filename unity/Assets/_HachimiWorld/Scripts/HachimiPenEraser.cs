@@ -20,7 +20,7 @@ namespace HachimiWorld
 
         private void Start()
         {
-            InteractionText = "清空画笔";
+            InteractionText = "使用";
         }
 
         private void Update()

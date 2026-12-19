@@ -79,9 +79,7 @@ namespace HachimiWorld
 
         private void UpdateInteractionText()
         {
-            InteractionText = _isOpen
-                ? "合上防尘罩"
-                : "打开防尘罩";
+            InteractionText = "使用";
         }
 
         public bool IsOpen() => _isOpen;

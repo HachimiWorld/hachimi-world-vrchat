@@ -26,7 +26,7 @@ namespace HachimiWorld
 
         private void Start()
         {
-            InteractionText = "切换收音机频道";
+            InteractionText = "使用";
             if (tuningNeedle != null)
             {
                 _needleBasePos = tuningNeedle.localPosition;

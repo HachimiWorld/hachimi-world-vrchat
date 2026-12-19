@@ -29,7 +29,7 @@ namespace HachimiWorld
             if (cassetteTransform == null) cassetteTransform = transform;
             _baseLocalPos = cassetteTransform.localPosition;
             _baseLocalRot = cassetteTransform.localRotation;
-            InteractionText = "播放磁带";
+            InteractionText = "使用";
         }
 
         private void Update()
@@ -47,7 +47,7 @@ namespace HachimiWorld
                     _moodIndex = -1;
                     cassetteTransform.localPosition = _baseLocalPos;
                     cassetteTransform.localRotation = _baseLocalRot;
-                    InteractionText = "播放磁带";
+                    InteractionText = "使用";
                 }
             }
         }
@@ -71,7 +71,7 @@ namespace HachimiWorld
                 cassetteTransform.localPosition = _baseLocalPos;
                 cassetteTransform.localRotation = _baseLocalRot;
                 if (noteParticles != null) noteParticles.Stop();
-                InteractionText = "播放磁带";
+                InteractionText = "使用";
                 return;
             }
 
@@ -88,11 +88,11 @@ namespace HachimiWorld
             }
 
             if (_moodIndex == 0)
-                InteractionText = "切换磁带：慢放";
+                InteractionText = "使用";
             else if (_moodIndex == 1)
-                InteractionText = "切换磁带：星光弦";
+                InteractionText = "使用";
             else
-                InteractionText = "停止磁带";
+                InteractionText = "使用";
         }
 
         public bool IsMusicBoxPlaying()

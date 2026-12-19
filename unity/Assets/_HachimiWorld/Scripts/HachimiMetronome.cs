@@ -93,13 +93,13 @@ namespace HachimiWorld
         private void UpdateInteractionText()
         {
             if (_bpmMode == 0)
-                InteractionText = "启动节拍器：72 BPM";
+                InteractionText = "使用";
             else if (_bpmMode == 1)
-                InteractionText = "切换节拍：96 BPM";
+                InteractionText = "使用";
             else if (_bpmMode == 2)
-                InteractionText = "切换节拍：120 BPM";
+                InteractionText = "使用";
             else
-                InteractionText = "停止节拍器";
+                InteractionText = "使用";
         }
 
         public int GetBpmMode() => _bpmMode;

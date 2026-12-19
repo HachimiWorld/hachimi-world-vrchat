@@ -87,7 +87,7 @@ namespace HachimiWorld
                 }
             }
 
-            InteractionText = _hasCheckedIn ? "已打卡" : "打卡留念";
+            InteractionText = "使用";
 
             if (buttonLabel != null)
             {

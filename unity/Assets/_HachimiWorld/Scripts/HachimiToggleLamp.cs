@@ -55,9 +55,7 @@ namespace HachimiWorld
                 ? new Color(0.96f, 0.66f, 0.26f, 0.78f)
                 : (_mode == 1 ? new Color(0.66f, 0.42f, 0.18f, 0.74f) : new Color(0.26f, 0.20f, 0.15f, 0.66f));
 
-            InteractionText = _mode == 0
-                ? "调暗台灯"
-                : (_mode == 1 ? "关闭台灯" : "打开台灯");
+            InteractionText = "使用";
 
             if (_mpb == null)
             {

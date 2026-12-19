@@ -30,7 +30,7 @@ namespace HachimiWorld
                 _plungerRestPos = plungerTransform.localPosition;
                 _hasRestPos = true;
             }
-            InteractionText = "敲响吧台按铃";
+            InteractionText = "使用";
         }
 
         private void Update()

@@ -26,7 +26,7 @@ namespace HachimiWorld
 
         private void Start()
         {
-            InteractionText = "为当前曲目喝彩";
+            InteractionText = "使用";
             if (buttonCap != null)
             {
                 _capRestLocalPos = buttonCap.localPosition;

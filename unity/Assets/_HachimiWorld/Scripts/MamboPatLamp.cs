@@ -32,7 +32,7 @@ namespace HachimiWorld
 
         private void Start()
         {
-            InteractionText = "切换夜灯光色";
+            InteractionText = "使用";
             _mpb = new MaterialPropertyBlock();
             _emissionPropId = VRCShader.PropertyToID("_EmissionColor");
             _homePos = transform.position;

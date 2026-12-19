@@ -102,9 +102,7 @@ namespace HachimiWorld
 
         private void UpdateInteractionText()
         {
-            InteractionText = _sandProgress >= 0.995f
-                ? "翻转沙漏重新计时"
-                : "翻转沙漏";
+            InteractionText = "使用";
         }
 
         public bool IsFlipped() => _isFlipped;

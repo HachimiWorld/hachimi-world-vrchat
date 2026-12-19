@@ -145,28 +145,28 @@ namespace HachimiWorld
                 // Cozy Warm Holiday Crimson-Amber
                 _activeBaseColor = new Color(1.0f, 0.32f, 0.16f, 1f);
                 _activeEmColor = new Color(1.0f, 0.22f, 0.08f, 1f);
-                InteractionText = "切换圣诞树灯效：冰蓝";
+                InteractionText = "使用";
             }
             else if (_themeIndex == 2)
             {
                 // Winter Starlight Ice-Blue
                 _activeBaseColor = new Color(0.45f, 0.82f, 1.0f, 1f);
                 _activeEmColor = new Color(0.22f, 0.68f, 1.0f, 1f);
-                InteractionText = "切换圣诞树灯效：松翠";
+                InteractionText = "使用";
             }
             else if (_themeIndex == 3)
             {
                 // Soft Pine Emerald-Mint
                 _activeBaseColor = new Color(0.42f, 0.96f, 0.58f, 1f);
                 _activeEmColor = new Color(0.22f, 0.88f, 0.42f, 1f);
-                InteractionText = "切换圣诞树灯效：暖金";
+                InteractionText = "使用";
             }
             else
             {
                 // Default: Warm Champagne Gold Micro-Fairy Lights
                 _activeBaseColor = new Color(1.0f, 0.86f, 0.56f, 1f);
                 _activeEmColor = new Color(1.0f, 0.74f, 0.28f, 1f);
-                InteractionText = "切换圣诞树灯效：暖红";
+                InteractionText = "使用";
             }
 
             if (_mpb == null)

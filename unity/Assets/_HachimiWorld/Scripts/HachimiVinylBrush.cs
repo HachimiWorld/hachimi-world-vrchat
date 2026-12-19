@@ -28,7 +28,7 @@ namespace HachimiWorld
         private void Start()
         {
             CaptureBasePose();
-            InteractionText = "清理黑胶表面";
+            InteractionText = "使用";
         }
 
         private void CaptureBasePose()

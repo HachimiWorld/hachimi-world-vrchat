@@ -43,7 +43,7 @@ namespace HachimiWorld
 
         private void Start()
         {
-            InteractionText = "摇响许愿铃";
+            InteractionText = "使用";
             if (bellDomeTransform != null)
             {
                 _bellInitLocalRot = bellDomeTransform.localRotation;

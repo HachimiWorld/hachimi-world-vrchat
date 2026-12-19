@@ -22,7 +22,7 @@ namespace HachimiWorld
 
         private void Start()
         {
-            InteractionText = "摇响门铃";
+            InteractionText = "使用";
             if (bellPivot != null)
             {
                 _restLocalRot = bellPivot.localRotation;

@@ -76,7 +76,7 @@ namespace HachimiWorld
 
         private void UpdateInteractionText()
         {
-            InteractionText = $"切换望远镜视角（当前：{_presetNames[_presetIndex]}）";
+            InteractionText = "使用";
         }
 
         public int GetPresetIndex() => _presetIndex;
