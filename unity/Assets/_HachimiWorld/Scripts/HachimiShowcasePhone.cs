@@ -12,7 +12,7 @@ namespace HachimiWorld
     /// the phone around and view the same screen together. Kept completely silent to preserve
     /// the calm listening lounge atmosphere.
     /// </summary>
-    [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.Continuous)]
     public class HachimiShowcasePhone : UdonSharpBehaviour
     {
         [Header("Screen Renderer & App Slide Textures")]
@@ -123,7 +123,6 @@ namespace HachimiWorld
                 Networking.SetOwner(Networking.LocalPlayer, gameObject);
             }
             _slideIndex = (_slideIndex + 1) % slideTextures.Length;
-            RequestSerialization();
             ApplySlideVisual();
             UpdateInteractionText();
         }
