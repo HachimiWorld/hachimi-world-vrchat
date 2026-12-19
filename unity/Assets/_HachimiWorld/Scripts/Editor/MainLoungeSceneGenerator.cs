@@ -1898,11 +1898,11 @@ namespace HachimiWorld.Editor
             SpawnCC0("ArmChair_01", "Bistro_Chair_W", decorRoot.transform,
                 new Vector3(-1.18f, 0f, -2.18f), Quaternion.Euler(0f, 82f, 0f), Vector3.one * 0.86f, matArmchair, true);
             CreateVrcSeat("Seat_Bistro_W", decorRoot.transform,
-                new Vector3(-1.15f, 0.38f, -2.18f), 82f, new Vector3(-0.95f, 0.05f, -1.35f), new Vector3(0.68f, 0.34f, 0.65f));
+                new Vector3(-1.15f, 0.38f, -2.18f), 82f, new Vector3(-0.95f, 0.05f, -1.35f), new Vector3(0.42f, 0.06f, 0.40f));
             SpawnCC0("ArmChair_01", "Bistro_Chair_E", decorRoot.transform,
                 new Vector3(0.58f, 0f, -1.92f), Quaternion.Euler(0f, -98f, 0f), Vector3.one * 0.86f, matArmchair, true);
             CreateVrcSeat("Seat_Bistro_E", decorRoot.transform,
-                new Vector3(0.55f, 0.38f, -1.92f), -98f, new Vector3(0.35f, 0.05f, -1.15f), new Vector3(0.68f, 0.34f, 0.65f));
+                new Vector3(0.55f, 0.38f, -1.92f), -98f, new Vector3(0.35f, 0.05f, -1.15f), new Vector3(0.42f, 0.06f, 0.40f));
             // Bistro Tabletop Props (Y = 0.685m): 4 balanced café quadrants — Interactive Steaming V60 Pour-Over, Plated Basque Cheesecake w/ Brass Fork, Brass Candles & Latte!
             GameObject bistroCoffee = SpawnHero("Hero_PourOverCoffee", "Bistro_PourOverCoffee", decorRoot.transform,
                 new Vector3(-0.50f, 0.685f, -1.78f), Quaternion.Euler(0f, 24f, 0f), Vector3.one * 0.90f, mats, false);
@@ -2035,7 +2035,7 @@ namespace HachimiWorld.Editor
                 // Sprint 7 S7.3: Seat_BarStool_00 exits cleanly North-East of Stairs_WalkableRampCollider (ZERO stair-ramp overlap!)
                 Vector3 stoolExit = (i == 0) ? new Vector3(2.96f, 0.05f, 1.48f) : new Vector3(2.68f, 0.05f, sz);
                 CreateVrcSeat($"Seat_BarStool_{i:00}", decorRoot.transform,
-                    new Vector3(3.38f, 0.734f, sz), 90f, stoolExit, new Vector3(0.46f, 0.36f, 0.46f));
+                    new Vector3(3.38f, 0.734f, sz), 90f, stoolExit, new Vector3(0.28f, 0.06f, 0.28f));
             }
 
             // Keep the fluted walnut bar front clean & unobstructed behind the bar stools
@@ -2497,16 +2497,16 @@ namespace HachimiWorld.Editor
                 new Vector3(-5.15f, 0.024f, 0.85f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 1.25f, matSofa, true);
             // Sprint 7 S7.3: Ergonomic exit points verified clear of Lounge_OttomanPouf & Lounge_CC0_CoffeeTable!
             CreateVrcSeat("Seat_Sofa_Left", loungeRoot.transform,
-                new Vector3(-5.02f, 0.44f, 0.12f), 90f, new Vector3(-4.16f, 0.05f, 0.56f), new Vector3(0.75f, 0.35f, 0.65f));
+                new Vector3(-5.02f, 0.44f, 0.12f), 90f, new Vector3(-4.16f, 0.05f, 0.56f), new Vector3(0.46f, 0.06f, 0.42f));
             CreateVrcSeat("Seat_Sofa_Center", loungeRoot.transform,
-                new Vector3(-5.02f, 0.44f, 0.85f), 90f, new Vector3(-4.12f, 0.05f, 0.85f), new Vector3(0.75f, 0.35f, 0.65f));
+                new Vector3(-5.02f, 0.44f, 0.85f), 90f, new Vector3(-4.12f, 0.05f, 0.85f), new Vector3(0.46f, 0.06f, 0.42f));
             CreateVrcSeat("Seat_Sofa_Right", loungeRoot.transform,
-                new Vector3(-5.02f, 0.44f, 1.58f), 90f, new Vector3(-4.12f, 0.05f, 1.58f), new Vector3(0.75f, 0.35f, 0.65f));
+                new Vector3(-5.02f, 0.44f, 1.58f), 90f, new Vector3(-4.12f, 0.05f, 1.58f), new Vector3(0.46f, 0.06f, 0.42f));
 
             SpawnCC0("ArmChair_01", "Lounge_CC0_ArmChair", loungeRoot.transform,
                 new Vector3(-3.35f, 0.024f, -0.95f), Quaternion.Euler(0f, 18f, 0f), Vector3.one * 1.05f, matArmchair, true);
             CreateVrcSeat("Seat_ArmChair", loungeRoot.transform,
-                new Vector3(-3.35f, 0.44f, -0.92f), 18f, new Vector3(-2.85f, 0.05f, -0.15f), new Vector3(0.78f, 0.38f, 0.72f));
+                new Vector3(-3.35f, 0.44f, -0.92f), 18f, new Vector3(-2.85f, 0.05f, -0.15f), new Vector3(0.44f, 0.06f, 0.42f));
 
             SpawnCC0("coffee_table_round_01", "Lounge_CC0_CoffeeTable", loungeRoot.transform,
                 new Vector3(-3.35f, 0.024f, 0.85f), Quaternion.identity, Vector3.one * 0.92f, matCoffeeTable, true);
@@ -2537,12 +2537,12 @@ namespace HachimiWorld.Editor
             SpawnCC0Auto("mid_century_lounge_chair", "Lounge_MidCenturyChair", loungeRoot.transform,
                 new Vector3(-1.82f, 0.024f, 1.75f), Quaternion.Euler(0f, -135f, 0f), Vector3.one * 0.84f, true, true);
             CreateVrcSeat("Seat_MidCenturyChair", loungeRoot.transform,
-                new Vector3(-1.93f, 0.44f, 1.64f), -135f, new Vector3(-2.22f, 0.05f, 0.92f), new Vector3(0.75f, 0.36f, 0.72f));
+                new Vector3(-1.93f, 0.44f, 1.64f), -135f, new Vector3(-2.22f, 0.05f, 0.92f), new Vector3(0.44f, 0.06f, 0.42f));
 
             SpawnCC0Auto("Ottoman_01", "Lounge_OttomanPouf", loungeRoot.transform,
                 new Vector3(-4.32f, 0.024f, -0.18f), Quaternion.Euler(0f, 32f, 0f), Vector3.one * 0.72f, true, true);
             CreateVrcSeat("Seat_OttomanPouf", loungeRoot.transform,
-                new Vector3(-4.32f, 0.46f, -0.18f), 45f, new Vector3(-3.65f, 0.05f, -0.10f), new Vector3(0.65f, 0.32f, 0.55f));
+                new Vector3(-4.32f, 0.46f, -0.18f), 45f, new Vector3(-3.65f, 0.05f, -0.10f), new Vector3(0.38f, 0.06f, 0.36f));
 
             SpawnCC0Auto("side_table_01", "Lounge_SideTable", loungeRoot.transform,
                 new Vector3(-5.20f, 0.024f, -0.82f), Quaternion.Euler(0f, 20f, 0f), Vector3.one * 1.0f, true, true);
@@ -3082,9 +3082,9 @@ namespace HachimiWorld.Editor
             SpawnCC0("Sofa_01", "Loft_AtticSofa", loftRoot.transform,
                 new Vector3(4.75f, 2.858f, -4.18f), Quaternion.identity, Vector3.one * 1.12f, matSofa, true);
             CreateVrcSeat("Seat_LoftSofa_Left", loftRoot.transform,
-                new Vector3(4.32f, 3.24f, -4.08f), 0f, new Vector3(4.32f, 2.88f, -3.35f), new Vector3(0.75f, 0.38f, 0.72f));
+                new Vector3(4.32f, 3.24f, -4.08f), 0f, new Vector3(4.32f, 2.88f, -3.35f), new Vector3(0.46f, 0.06f, 0.42f));
             CreateVrcSeat("Seat_LoftSofa_Right", loftRoot.transform,
-                new Vector3(5.18f, 3.24f, -4.08f), 0f, new Vector3(5.18f, 2.88f, -3.35f), new Vector3(0.75f, 0.38f, 0.72f));
+                new Vector3(5.18f, 3.24f, -4.08f), 0f, new Vector3(5.18f, 2.88f, -3.35f), new Vector3(0.46f, 0.06f, 0.42f));
             // Clean Individual Sculpted Throw Pillows seated ON TOP of Loft_AtticSofa cushion (Y=3.290m), clear of blanket & tucked cleanly!
             SpawnHero("Hero_ThrowPillow", "Loft_ThrowPillow_West", loftRoot.transform,
                 new Vector3(4.46f, 3.290f, -4.24f), Quaternion.Euler(-12f, 12f, 0f), Vector3.one * 0.84f, mats, true, mats["PillowOlive"]);
@@ -3122,7 +3122,7 @@ namespace HachimiWorld.Editor
                 new Vector3(3.38f, 2.993f, -2.92f), Quaternion.Euler(0f, 35f, 0f), Vector3.one, mats, true);
             AddTightLocalBoxCollider(loftPouf, 0.01f);
             CreateVrcSeat("Seat_Loft_FloorPouf", loftRoot.transform,
-                new Vector3(3.38f, 3.118f, -2.92f), 58f, new Vector3(3.38f, 2.88f, -2.32f), new Vector3(0.58f, 0.28f, 0.58f));
+                new Vector3(3.38f, 3.118f, -2.92f), 58f, new Vector3(3.38f, 2.88f, -2.32f), new Vector3(0.38f, 0.06f, 0.38f));
             // Sprint 16 S16.3: Bespoke Walnut & Brushed-Brass Vintage Stargazing Telescope on flat bare walnut Loft_Deck!
             SetupLoftBrassTelescope(loftRoot.transform, mats);
             // Sprint 17 S17.2: Interactive Flippable Golden-Sand Brass Hourglass on Loft_LowTable (4.730, 3.258, -2.620)!
@@ -3378,7 +3378,7 @@ namespace HachimiWorld.Editor
             SpawnHero("Hero_WallSconce", "Secret_SouthSconce", secretRoot.transform,
                 new Vector3(6.28f, 1.88f, -5.00f), Quaternion.identity, Vector3.one * 0.90f, mats, true);
             CreateVrcSeat("Seat_Secret404_Shrine", secretRoot.transform,
-                new Vector3(5.15f, 0.13f, -3.45f), 90f, new Vector3(4.55f, 0.05f, -3.45f), new Vector3(0.78f, 0.22f, 0.78f));
+                new Vector3(5.15f, 0.13f, -3.45f), 90f, new Vector3(4.55f, 0.05f, -3.45f), new Vector3(0.44f, 0.06f, 0.44f));
 
             // =========================================================================
             // 9. VRCHAT SYSTEMS: VRCWORLD SPAWN, PROTV 3, AUDIOLINK, #1642 CHART/PLAYER, #1639 BENCH
@@ -5734,8 +5734,8 @@ namespace HachimiWorld.Editor
 
             BoxCollider col = seatObj.AddComponent<BoxCollider>();
             col.isTrigger = true;
-            // Place seat interact trigger cleanly ON TOP OF and slightly forward of the seat cushion so VRChat raycasts hit it FIRST!
-            col.center = new Vector3(0f, triggerSize.y * 0.5f - 0.04f, 0.05f);
+            // Slim surface-only interact pad sitting flush on the seat cushion (6cm tall, zero tall invisible hitbox to misclick!)
+            col.center = new Vector3(0f, triggerSize.y * 0.5f, 0f);
             col.size = triggerSize;
 
             VRCSeatInteract seatInteract = seatObj.AddUdonSharpComponent<VRCSeatInteract>();
@@ -7022,6 +7022,58 @@ namespace HachimiWorld.Editor
                 SceneGeometryAuditor.CaptureForensicTriplet(target, forensicDir);
             }
             Debug.Log($"[HardGateFix] DONE: HARD_GATE_STATUS={(report.Passed ? "PASS" : "BLOCKED")} | Forensic shots -> {forensicDir}");
+        }
+
+        public static void TightenSeatCollidersBatch()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var seatSizes = new Dictionary<string, Vector3>
+            {
+                ["Seat_Bistro_W"]         = new Vector3(0.42f, 0.06f, 0.40f),
+                ["Seat_Bistro_E"]         = new Vector3(0.42f, 0.06f, 0.40f),
+                ["Seat_BarStool_00"]      = new Vector3(0.28f, 0.06f, 0.28f),
+                ["Seat_BarStool_01"]      = new Vector3(0.28f, 0.06f, 0.28f),
+                ["Seat_BarStool_02"]      = new Vector3(0.28f, 0.06f, 0.28f),
+                ["Seat_Sofa_Left"]        = new Vector3(0.46f, 0.06f, 0.42f),
+                ["Seat_Sofa_Center"]      = new Vector3(0.46f, 0.06f, 0.42f),
+                ["Seat_Sofa_Right"]       = new Vector3(0.46f, 0.06f, 0.42f),
+                ["Seat_ArmChair"]         = new Vector3(0.44f, 0.06f, 0.42f),
+                ["Seat_MidCenturyChair"]  = new Vector3(0.44f, 0.06f, 0.42f),
+                ["Seat_OttomanPouf"]      = new Vector3(0.38f, 0.06f, 0.36f),
+                ["Seat_LoftSofa_Left"]    = new Vector3(0.46f, 0.06f, 0.42f),
+                ["Seat_LoftSofa_Right"]   = new Vector3(0.46f, 0.06f, 0.42f),
+                ["Seat_Loft_FloorPouf"]   = new Vector3(0.38f, 0.06f, 0.38f),
+                ["Seat_Secret404_Shrine"] = new Vector3(0.44f, 0.06f, 0.44f),
+            };
+
+            int updated = 0;
+            foreach (var kv in seatSizes)
+            {
+                GameObject go = GameObject.Find(kv.Key);
+                if (go == null) { Debug.LogWarning($"[SeatTighten] Missing {kv.Key}"); continue; }
+                BoxCollider col = go.GetComponent<BoxCollider>();
+                if (col == null) continue;
+                col.isTrigger = true;
+                col.size = kv.Value;
+                col.center = new Vector3(0f, kv.Value.y * 0.5f, 0f);
+                EditorUtility.SetDirty(col);
+                updated++;
+            }
+
+            PipelineManager pm = Object.FindObjectOfType<PipelineManager>();
+            if (pm != null && !string.IsNullOrEmpty(pm.blueprintId))
+            {
+                pm.blueprintId = "";
+                EditorUtility.SetDirty(pm);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(pm);
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+
+            var gate = SceneGeometryAuditor.RunFullSceneAudit(true);
+            Debug.Log($"[SeatTighten] Updated {updated}/15 seat triggers -> HARD_GATE_STATUS={(gate.Passed ? "PASS" : "BLOCKED")}");
         }
 
         private static Material CreateUnlitTexMat(string name, string texPath)
