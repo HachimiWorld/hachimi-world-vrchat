@@ -65,11 +65,17 @@ hachimi-world-vrchat/
 ## Final Review Protocol (QA Gate Only — Do Not Constrain Ideation)
 
 - **Scope boundary**: Keep creative exploration, concepting, and initial building unconstrained and imaginative. Apply this strict review protocol **only during the final review / QA gate phase** before user handoff or VRChat upload.
-- **Item-by-Item Multi-Angle Audit**: Enumerate every visible object/prop in the world zone-by-zone and inspect each one across four checks:
-  1. **Intent & logic**: Does the object belong here and serve a clear visual, storytelling, or interactive purpose?
-  2. **Placement & grounding**: Is it flush on its supporting surface (no unintended floating, awkward tilt, or reversed normal/orientation)?
-  3. **Clipping & collision**: Zero mesh interpenetration (`TOTAL_PAIRWISE_CLIPS = 0`), accurate colliders, and unobstructed VR seat exit points.
-  4. **Actual rendered appearance**: Verify from multiple camera angles (and across all atmosphere presets / mirrors where applicable) for shader, lighting, PBR sheen, particle, and UI legibility issues.
+- **Zero-Whitelist Automated Hard Geometry Gate (`SceneGeometryAuditor.RunFullSceneAudit`)**:
+  - **Hard Pre-Upload Blocker**: `upload_private` MUST pass `SceneGeometryAuditor.RunFullSceneAudit(true)` with `Clips = 0`, `Floats = 0`, `Overhangs = 0`, `Sunks = 0`, `BadTilts = 0` before `BuildAndUpload` is allowed to run. Never rely on a hand-maintained pair allowlist for newly added props.
+  - **All-vs-All OBB Sweep**: Auto-discovers every active prop/furniture root across the scene and runs exact sub-mesh 15-axis OBB (SAT) penetration checks (> 6 mm fails). Never add an accidental clip to `AllowedContactPairs` — fix the coordinates instead.
+  - **5-Point Exact Mesh-Triangle Grounding & Overhang Check**: Extracts each prop's actual bottom-layer vertices and casts vertical rays against exact world-space triangles of all supporting surfaces (handles circular tables and narrow shelves accurately — catches floating, deep sinking, and edge overhangs).
+  - **Uprightness / Tilt Sanity Check**: Flags any upright root tilted > 2° unless explicitly listed in `AllowedTiltedPropPrefixes`.
+- **Mandatory 3-Angle Forensic Shots + Independent Red-Team Review**:
+  - For every newly added or relocated prop, capture 3 close-up forensic renders via `SceneGeometryAuditor.CaptureForensicTriplet`:
+    1. **True Orthographic Top-Down** (catches horizontal clipping & curved table/counter rim overhangs)
+    2. **Table-Level Grazing Side Shot** (catches floating, sinking, base flushness & tilt)
+    3. **Player 45° Oblique Shot** (catches visual occlusion, lighting, PBR sheen & UI legibility)
+  - **No Self-Approval on Final QA**: Before presenting to the user or uploading, invoke an **independent read-only QA Reviewer subagent** (fresh context that did NOT author the placement coordinates) to inspect the audit log and all 3-angle forensic renders and report any defect.
 - **UI Copywriting Standard**: Apply calm, concise, unambiguous Chinese UI copy (`ui-copywriting` principles — verb-first `InteractionText` without redundant "点击", consistent terminology, full-width Chinese punctuation, spaces between Chinese and Latin/numbers) during final polish.
 
 ## Git & Commit Conventions

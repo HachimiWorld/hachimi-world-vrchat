@@ -318,6 +318,22 @@ namespace HachimiWorld.Editor
 
                 if (mode.Contains("test") || mode == "build_only" || mode == "upload_private")
                 {
+                    // HARD PRE-UPLOAD GEOMETRY GATE: Refuse to upload if ANY clip, float, overhang, deep sink, or bad tilt exists!
+                    if (mode == "upload_private")
+                    {
+                        var gate = SceneGeometryAuditor.RunFullSceneAudit(true);
+                        if (!gate.Passed)
+                        {
+                            WriteResult($"FAILED: HARD_GEOMETRY_GATE_BLOCKED | Props={gate.PropsAudited} Clips={gate.Clips} Floats={gate.Floats} Overhangs={gate.Overhangs} Sunks={gate.Sunks} BadTilts={gate.BadTilts} | See {gate.ReportPath}");
+                            foreach (string fl in gate.FailureLines)
+                            {
+                                WriteResult($"  GATE_FAIL: {fl.Trim()}");
+                            }
+                            return;
+                        }
+                        WriteResult($"HARD_GEOMETRY_GATE_PASS: Props={gate.PropsAudited} Clips=0 Floats=0 Overhangs=0 Sunks=0 BadTilts=0 Tris={gate.TotalSceneTriangles}");
+                    }
+
                     if (!UpdateLayers.AreLayersSetup()) UpdateLayers.SetupEditorLayers();
                     if (!UpdateLayers.IsCollisionLayerMatrixSetup()) UpdateLayers.SetupCollisionLayerMatrix();
                     EditorSceneManager.SaveOpenScenes();
@@ -447,6 +463,13 @@ namespace HachimiWorld.Editor
                             }
                         }
 
+                        // Detach blueprintId from saved scene after upload so official wrld_ ID never leaks into public git commits
+                        if (pm != null && !string.IsNullOrEmpty(pm.blueprintId))
+                        {
+                            pm.blueprintId = "";
+                            EditorUtility.SetDirty(pm);
+                            PrefabUtility.RecordPrefabInstancePropertyModifications(pm);
+                        }
                         EditorSceneManager.SaveOpenScenes();
                         string lastPath = EditorPrefs.GetString("lastVRCPath", "");
                         string sizeInfo = File.Exists(lastPath) ? $"{new FileInfo(lastPath).Length / (1024f * 1024f):F1}MB" : "unknown";
@@ -2306,11 +2329,11 @@ namespace HachimiWorld.Editor
             // #1729 Hero Back-Bar Vintage Stereo Tube Hi-Fi Amplifier with Live Swinging Twin Analog VU Needles!
             SetupBackBarHiFiTubeAmp(decorRoot.transform, new Vector3(6.60f, 1.18f, 2.15f), specVis, ttCtrl, mats);
             GameObject backBarCandles = SpawnCC0Auto("brass_candleholders", "BackBar_Candles", decorRoot.transform,
-                new Vector3(6.62f, 1.18f, 1.66f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.44f, false, false);
+                new Vector3(6.62f, 1.18f, 1.70f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.44f, false, false);
             CollectEmissiveSlots(backBarCandles, "flame", s6CandleFlames, s6CandleMatIdx);
-            // Audiophile Symmetry on Back-Bar: 7" NAB Studio Tape Reel (South, cleanly clear of WineBottles_L!) balancing Vinyl Care Kit (North)
+            // Audiophile Symmetry on Back-Bar: 7" NAB Studio Tape Reel (South, cleanly clear of WineBottles_L & BackBar_Candles!)
             SpawnHero("Hero_ReelToReelSpool", "BackBar_StudioTapeReel", decorRoot.transform,
-                new Vector3(6.62f, 1.18f, 1.34f), Quaternion.Euler(0f, -84f, 0f), Vector3.one * 1.10f, mats, true);
+                new Vector3(6.62f, 1.18f, 1.24f), Quaternion.Euler(0f, -84f, 0f), Vector3.one * 1.10f, mats, true);
             // Curated Walnut Velvet LP Brush + Amber Stylus-Cleaner Bottle + Brass 45 Adapter Puck on Back Bar!
             SpawnHero("Hero_VinylCareKit", "BackBar_VinylCareKit", decorRoot.transform,
                 new Vector3(6.62f, 1.18f, 2.68f), Quaternion.Euler(0f, -90f, 0f), Vector3.one * 1.12f, mats, true);
@@ -2345,7 +2368,7 @@ namespace HachimiWorld.Editor
             SpawnHero("Hero_CassetteStack", "Shelf_Tier1_CassetteStack", decorRoot.transform,
                 new Vector3(6.64f, 0.415f, 4.675f), Quaternion.Euler(0f, -80f, 0f), Vector3.one * 1.08f, mats, true);
             SpawnCC0Auto("book_encyclopedia_set_01", "Shelf_Tier1_Books", decorRoot.transform,
-                new Vector3(6.66f, 0.415f, 4.320f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.70f, true, false);
+                new Vector3(6.66f, 0.418f, 4.320f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.56f, true, false);
             GameObject spSingleRoot = new GameObject("Shelf_Tier1_FeaturedVinyl");
             spSingleRoot.transform.SetParent(decorRoot.transform, false);
             spSingleRoot.transform.position = new Vector3(6.66f, 0.415f, 3.965f);
@@ -2531,11 +2554,11 @@ namespace HachimiWorld.Editor
             SpawnHero("Hero_FloorArcLamp", "Lounge_BrassArcFloorLamp", loungeRoot.transform,
                 new Vector3(-5.88f, 0.000f, 2.22f), Quaternion.Euler(0f, -44f, 0f), Vector3.one * 1.02f, mats, true);
 
-            // Clean Individual Sculpted Throw Pillows seated ON TOP of Lounge_CC0_Sofa cushion (Y=0.499m), tucked naturally into sofa corners!
+            // Clean Individual Sculpted Throw Pillows seated ON TOP of Lounge_CC0_Sofa cushion (Y=0.495m), clear of throw blanket & backrest edge!
             SpawnHero("Hero_ThrowPillow", "Sofa_ThrowPillow_North", loungeRoot.transform,
-                new Vector3(-5.30f, 0.499f, 1.56f), Quaternion.Euler(-12f, 118f, 0f), Vector3.one * 0.94f, mats, true, mats["PillowTerracotta"]);
+                new Vector3(-5.24f, 0.495f, 1.24f), Quaternion.Euler(-12f, 102f, 0f), Vector3.one * 0.86f, mats, true, mats["PillowTerracotta"]);
             SpawnHero("Hero_ThrowPillow", "Sofa_ThrowPillow_South", loungeRoot.transform,
-                new Vector3(-5.30f, 0.499f, 0.24f), Quaternion.Euler(-12f, 62f, 0f), Vector3.one * 0.92f, mats, true, mats["PillowCream"]);
+                new Vector3(-5.24f, 0.495f, 0.34f), Quaternion.Euler(-12f, 78f, 0f), Vector3.one * 0.86f, mats, true, mats["PillowCream"]);
             // Sprint 2 Concept #1: Sculpted Knitted Rust-Terracotta Cashmere Throw Blanket draped organically over Lounge Sofa South armrest!
             SpawnHero("Hero_SofaThrowBlanket", "Lounge_SofaThrowBlanket", loungeRoot.transform,
                 new Vector3(-5.15f, 0.024f, 0.85f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 1.25f, mats, true, mats["PillowTerracotta"]);
@@ -2577,7 +2600,7 @@ namespace HachimiWorld.Editor
             SpawnCC0Auto("modern_wooden_cabinet", "SouthWall_Credenza", decorRoot.transform,
                 new Vector3(-0.35f, 0f, -4.64f), Quaternion.identity, Vector3.one * 0.92f, true, true);
             SpawnCC0Auto("book_encyclopedia_set_01", "Credenza_Books", decorRoot.transform,
-                new Vector3(-1.25f, 0.625f, -4.62f), Quaternion.identity, Vector3.one * 0.90f, true, false);
+                new Vector3(-1.21f, 0.625f, -4.62f), Quaternion.identity, Vector3.one * 0.68f, true, false);
             SpawnCC0Auto("cassette_player", "Credenza_CassetteDeck", decorRoot.transform,
                 new Vector3(-0.89f, 0.625f, -4.58f), Quaternion.Euler(0f, 15f, 0f), Vector3.one * 1.15f, true, false);
             // Sprint 12 S12.3: Open Leather Vinyl Catalog Menu Book resting flat on open center bay of SouthWall_Credenza!
@@ -2593,7 +2616,7 @@ namespace HachimiWorld.Editor
             SpawnCC0Auto("Ukulele_01", "SouthWall_Ukulele", decorRoot.transform,
                 new Vector3(-1.69f, 0.072f, -4.57f), Quaternion.Euler(-15f, 18f, 0f), Vector3.one * 1.16f, true, false);
             GameObject chalkObj = SpawnCC0Auto("standing_chalkboard_01", "Entrance_CafeChalkboard", decorRoot.transform,
-                new Vector3(-2.15f, 0.004f, -4.32f), Quaternion.Euler(0f, -24f, 0f), Vector3.one * 0.78f, true, true);
+                new Vector3(-2.30f, 0.004f, -4.28f), Quaternion.Euler(0f, -24f, 0f), Vector3.one * 0.78f, true, true);
             // Mount our crisp hand-lettered Welcome & Allow-Untrusted-URLs Menu directly onto the A-frame slate!
             if (chalkObj != null)
             {
@@ -3062,11 +3085,11 @@ namespace HachimiWorld.Editor
                 new Vector3(4.32f, 3.24f, -4.08f), 0f, new Vector3(4.32f, 2.88f, -3.35f), new Vector3(0.75f, 0.38f, 0.72f));
             CreateVrcSeat("Seat_LoftSofa_Right", loftRoot.transform,
                 new Vector3(5.18f, 3.24f, -4.08f), 0f, new Vector3(5.18f, 2.88f, -3.35f), new Vector3(0.75f, 0.38f, 0.72f));
-            // Clean Individual Sculpted Throw Pillows seated ON TOP of Loft_AtticSofa cushion (Y=3.284m), tucked into corners!
+            // Clean Individual Sculpted Throw Pillows seated ON TOP of Loft_AtticSofa cushion (Y=3.290m), clear of blanket & tucked cleanly!
             SpawnHero("Hero_ThrowPillow", "Loft_ThrowPillow_West", loftRoot.transform,
-                new Vector3(4.08f, 3.284f, -4.34f), Quaternion.Euler(-12f, 28f, 0f), Vector3.one * 0.90f, mats, true, mats["PillowOlive"]);
+                new Vector3(4.46f, 3.290f, -4.24f), Quaternion.Euler(-12f, 12f, 0f), Vector3.one * 0.84f, mats, true, mats["PillowOlive"]);
             SpawnHero("Hero_ThrowPillow", "Loft_ThrowPillow_East", loftRoot.transform,
-                new Vector3(5.32f, 3.284f, -4.34f), Quaternion.Euler(-12f, -28f, 0f), Vector3.one * 0.90f, mats, true, mats["PillowCream"]);
+                new Vector3(5.24f, 3.290f, -4.24f), Quaternion.Euler(-12f, -16f, 0f), Vector3.one * 0.84f, mats, true, mats["PillowCream"]);
             // Sprint 2: Sculpted Oatmeal-Cream Knitted Cashmere Throw Blanket draped cleanly over Loft Sofa East armrest!
             SpawnHero("Hero_SofaThrowBlanket", "Loft_SofaThrowBlanket", loftRoot.transform,
                 new Vector3(4.75f, 2.858f, -4.18f), Quaternion.identity, Vector3.one * 1.12f, mats, true, mats["PillowCream"]);
@@ -3074,7 +3097,7 @@ namespace HachimiWorld.Editor
             SpawnCC0Auto("round_wooden_table_01", "Loft_LowTable", loftRoot.transform,
                 new Vector3(4.75f, 2.858f, -2.72f), Quaternion.identity, new Vector3(0.62f, 0.40f, 0.62f), true, true);
             SpawnCC0Auto("book_encyclopedia_set_01", "Loft_TableBooks", loftRoot.transform,
-                new Vector3(4.94f, 3.258f, -2.52f), Quaternion.Euler(0f, -15f, 0f), Vector3.one * 0.68f, true, false);
+                new Vector3(4.92f, 3.258f, -2.56f), Quaternion.Euler(0f, -28f, 0f), Vector3.one * 0.48f, true, false);
             SetupInteractiveDrink("Hero_DrinkLatte", "LoftDrink_Latte_01", loftRoot.transform,
                 new Vector3(4.52f, 3.258f, -2.52f), Quaternion.Euler(0f, -25f, 0f), mats);
             // Sculpted Walnut Studio Monitor Headphones on the 2F Loft Chabudai (instant private Hi-Fi attic listening nook!)
@@ -3094,9 +3117,9 @@ namespace HachimiWorld.Editor
                 new Vector3(4.42f, 3.24f, -1.03f), Quaternion.identity, Vector3.one * 0.72f, mats, true);
             CreatePbBox("Logo3D_MountPin_L", loftRoot.transform, new Vector3(3.98f, 3.30f, -1.11f), new Vector3(0.024f, 0.024f, 0.14f), mats["Brass"], true, false);
             CreatePbBox("Logo3D_MountPin_R", loftRoot.transform, new Vector3(4.86f, 3.30f, -1.11f), new Vector3(0.024f, 0.024f, 0.14f), mats["Brass"], true, false);
-            // Sprint 5 S5.1: Cozy Sculpted Woven Floor Pouf seated dead-flush ON Loft_Rug (Y=2.858m) + 17th VRCStation!
+            // Sprint 5 S5.1: Cozy Sculpted Woven Floor Pouf seated dead-flush ON Loft_Rug (Y=2.858m -> origin Y=2.993m!) + 17th VRCStation!
             GameObject loftPouf = SpawnHero("Hero_FloorPouf", "Loft_FloorPouf", loftRoot.transform,
-                new Vector3(3.38f, 2.858f, -2.92f), Quaternion.Euler(0f, 35f, 0f), Vector3.one, mats, true);
+                new Vector3(3.38f, 2.993f, -2.92f), Quaternion.Euler(0f, 35f, 0f), Vector3.one, mats, true);
             AddTightLocalBoxCollider(loftPouf, 0.01f);
             CreateVrcSeat("Seat_Loft_FloorPouf", loftRoot.transform,
                 new Vector3(3.38f, 3.118f, -2.92f), 58f, new Vector3(3.38f, 2.88f, -2.32f), new Vector3(0.58f, 0.28f, 0.58f));
@@ -3275,7 +3298,7 @@ namespace HachimiWorld.Editor
                 new Vector3(6.20f, 0.020f, -3.45f), Quaternion.Euler(0f, -90f, 0f), Vector3.one, mats, true);
             AddTightLocalBoxCollider(altarCabinet, 0.01f);
             GameObject shrineMambo = SpawnHero("Prop_MamboPatLamp", "Secret_MamboShrine", secretRoot.transform,
-                new Vector3(6.18f, 0.740f, -3.00f), Quaternion.Euler(0f, -90f, 0f), Vector3.one * 1.24f, mats, false);
+                new Vector3(6.18f, 0.740f, -2.94f), Quaternion.Euler(0f, -90f, 0f), Vector3.one * 1.24f, mats, false);
             BoxCollider shrineCol = shrineMambo.AddComponent<BoxCollider>();
             shrineCol.center = new Vector3(0f, 0.16f, 0f);
             shrineCol.size = new Vector3(0.28f, 0.32f, 0.28f);
@@ -3289,15 +3312,15 @@ namespace HachimiWorld.Editor
                 shrineMamboHat.transform.localScale = Vector3.one * 0.76f;
             }
             GameObject secretCandles = SpawnCC0Auto("brass_candleholders", "Secret_AltarCandles", secretRoot.transform,
-                new Vector3(6.20f, 0.740f, -3.93f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.36f, false, false);
+                new Vector3(6.24f, 0.740f, -3.86f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.28f, false, false);
             CollectEmissiveSlots(secretCandles, "flame", s6CandleFlames, s6CandleMatIdx);
             GameObject secretCassette = SpawnHero("Hero_404CassetteDeck", "Secret_AltarCassette", secretRoot.transform,
-                new Vector3(6.18f, 0.740f, -3.36f), Quaternion.Euler(0f, -86f, 0f), Vector3.one * 0.90f, mats, false);
+                new Vector3(6.18f, 0.740f, -3.30f), Quaternion.Euler(0f, -86f, 0f), Vector3.one * 0.90f, mats, false);
             SetupSecret404CassetteDeck(secretCassette);
-            // Sprint 5 S5.5 + Sprint 6 #165: Strictly flat-base (0 deg) glowing retro "404 NOT FOUND" desk sign with crisp 1-line subtitle!
+            // Sprint 5 S5.5 + Sprint 6 #165: Strictly flat-base (0 deg) glowing retro "404 NOT FOUND" desk sign — unobstructed & clear of candles/cassette!
             GameObject badge404 = new GameObject("Secret404_MiniNeonBadge");
             badge404.transform.SetParent(secretRoot.transform, false);
-            badge404.transform.position = new Vector3(6.18f, 0.740f, -3.64f);
+            badge404.transform.position = new Vector3(6.12f, 0.740f, -3.60f);
             badge404.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
             CreatePbBox("Badge404_WalnutBase", badge404.transform, new Vector3(0f, 0.009f, 0f), new Vector3(0.200f, 0.018f, 0.048f), mats["DarkWood"], true, false);
             CreatePbBox("Badge404_BrassFrame", badge404.transform, new Vector3(0f, 0.052f, 0.004f), new Vector3(0.192f, 0.072f, 0.022f), mats["Brass"], true, false);
@@ -6908,6 +6931,97 @@ namespace HachimiWorld.Editor
             CaptureReviewShot(Path.Combine(outDir, "promo_04_nowplaying_strip.png"), new Vector3(4.35f, 2.38f, 2.15f), new Vector3(6.82f, 2.38f, 2.15f), 44f);
             CaptureReviewShot(Path.Combine(outDir, "promo_05_404_privacy_panel.png"), new Vector3(5.35f, 1.48f, -2.64f), new Vector3(6.84f, 1.48f, -2.64f), 42f);
             Debug.Log($"[HachimiWorld] Promo showcase + 404 privacy upgrade applied & verified! Shots saved to: {outDir}");
+        }
+
+        public static void ApplyHardGateDefectFixesBatch()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+            void Adjust(string name, Vector3 pos, Vector3? euler = null, Vector3? scale = null)
+            {
+                GameObject go = GameObject.Find(name);
+                if (go == null) { Debug.LogWarning($"[HardGateFix] Missing {name}"); return; }
+                go.transform.position = pos;
+                if (euler.HasValue) go.transform.rotation = Quaternion.Euler(euler.Value);
+                if (scale.HasValue) go.transform.localScale = scale.Value;
+                EditorUtility.SetDirty(go);
+            }
+
+            // 1. BackBar_Candles <-> BackBar_StudioTapeReel (+9cm clean gap!)
+            Adjust("BackBar_Candles", new Vector3(6.62f, 1.18f, 1.70f));
+            Adjust("BackBar_StudioTapeReel", new Vector3(6.62f, 1.18f, 1.24f));
+
+            // 2. Shelf_Tier1_Books fits cleanly inside EastNorth_DisplayShelf center cubby (0 divider clip!)
+            Adjust("Shelf_Tier1_Books", new Vector3(6.66f, 0.418f, 4.320f), new Vector3(0f, 90f, 0f), Vector3.one * 0.56f);
+
+            // 3. Entrance_CafeChalkboard clear of SouthWall_UkuleleStand (+16cm gap!)
+            Adjust("Entrance_CafeChalkboard", new Vector3(-2.30f, 0.004f, -4.28f), new Vector3(0f, -24f, 0f));
+
+            // 4. Lounge sofa pillows clear of throw blanket & tucked cleanly on cushion
+            Adjust("Sofa_ThrowPillow_North", new Vector3(-5.24f, 0.495f, 1.24f), new Vector3(-12f, 102f, 0f), Vector3.one * 0.86f);
+            Adjust("Sofa_ThrowPillow_South", new Vector3(-5.24f, 0.495f, 0.34f), new Vector3(-12f, 78f, 0f), Vector3.one * 0.86f);
+
+            // 5. Credenza_Books cleanly inside West edge of SouthWall_Credenza & clear of CassetteDeck
+            Adjust("Credenza_Books", new Vector3(-1.21f, 0.625f, -4.62f), Vector3.zero, Vector3.one * 0.68f);
+
+            // 6. 2F Loft pillows seated flush on loft sofa cushion & clear of throw blanket (0 float, 0 sink, 0 overhang, 0 clip!)
+            Adjust("Loft_ThrowPillow_West", new Vector3(4.46f, 3.290f, -4.24f), new Vector3(-12f, 12f, 0f), Vector3.one * 0.84f);
+            Adjust("Loft_ThrowPillow_East", new Vector3(5.24f, 3.290f, -4.24f), new Vector3(-12f, -16f, 0f), Vector3.one * 0.84f);
+
+            // 7. 2F Loft_TableBooks pulled inward cleanly inside circular Loft_LowTable rim & clear of BrassHourglass!
+            Adjust("Loft_TableBooks", new Vector3(4.92f, 3.258f, -2.56f), new Vector3(0f, -28f, 0f), Vector3.one * 0.48f);
+
+            // 8. 2F Loft_FloorPouf raised +13.5cm so its actual base sits dead-flush ON Loft_Rug (Y=2.858m, not buried in floor!)
+            GameObject pouf = GameObject.Find("Loft_FloorPouf");
+            if (pouf != null)
+            {
+                Renderer r = pouf.GetComponentInChildren<Renderer>();
+                if (r != null)
+                {
+                    float deltaY = 2.858f - r.bounds.min.y;
+                    pouf.transform.position += new Vector3(0f, deltaY, 0f);
+                    EditorUtility.SetDirty(pouf);
+                }
+            }
+
+            // 9. 404 Secret_AltarPedestal evenly spaced: Mambo (-2.94), Cassette (-3.30), 404 Neon Badge (X=6.12, Z=-3.60), Candles (X=6.24, Z=-3.86, 0.28x)!
+            Adjust("Secret_MamboShrine", new Vector3(6.18f, 0.740f, -2.94f));
+            Adjust("Secret_AltarCassette", new Vector3(6.18f, 0.740f, -3.30f));
+            Adjust("Secret404_MiniNeonBadge", new Vector3(6.12f, 0.740f, -3.60f));
+            Adjust("Secret_AltarCandles", new Vector3(6.24f, 0.740f, -3.86f), new Vector3(0f, 90f, 0f), Vector3.one * 0.28f);
+
+            // 10. Detach official blueprintId before saving so wrld_ never leaks into git
+            PipelineManager pm = Object.FindObjectOfType<PipelineManager>();
+            if (pm != null && !string.IsNullOrEmpty(pm.blueprintId))
+            {
+                pm.blueprintId = "";
+                EditorUtility.SetDirty(pm);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(pm);
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+
+            // Run HARD FULL-SCENE AUDIT + Capture 3-angle forensic triplets for ALL modified areas + showcase phones!
+            var report = SceneGeometryAuditor.RunFullSceneAudit(true);
+            string forensicDir = Path.Combine(Path.GetTempPath(), "HachimiWorld_ForensicQA");
+            if (Directory.Exists(forensicDir)) Directory.Delete(forensicDir, true);
+            foreach (string target in new[]
+            {
+                "Stand_HachimiPhone_Bar",
+                "Stand_HachimiPhone_Lounge",
+                "BackBar_StudioTapeReel",
+                "Entrance_CafeChalkboard",
+                "Credenza_Books",
+                "Loft_FloorPouf",
+                "Loft_TableBooks",
+                "Secret_AltarCandles"
+            })
+            {
+                SceneGeometryAuditor.CaptureForensicTriplet(target, forensicDir);
+            }
+            Debug.Log($"[HardGateFix] DONE: HARD_GATE_STATUS={(report.Passed ? "PASS" : "BLOCKED")} | Forensic shots -> {forensicDir}");
         }
 
         private static Material CreateUnlitTexMat(string name, string texPath)
