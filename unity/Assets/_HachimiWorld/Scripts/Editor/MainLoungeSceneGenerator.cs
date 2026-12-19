@@ -786,6 +786,7 @@ namespace HachimiWorld.Editor
                 "Assets/_HachimiWorld/Scripts/HachimiHourglass.cs",
                 "Assets/_HachimiWorld/Scripts/HachimiVinylBrush.cs",
                 "Assets/_HachimiWorld/Scripts/BarStepPlatform.cs",
+                "Assets/_HachimiWorld/Scripts/HachimiPlayerToast.cs",
             };
 
             bool createdAny = false;
@@ -2864,6 +2865,7 @@ namespace HachimiWorld.Editor
             MeshRenderer loftSkylightRend = SetupLoftSkylightCoffer(loftRoot.transform, mats);
             HachimiGuestCounter guestCounter = SetupGuestCounterPlaque(decorRoot.transform, envCtrl, mats);
             SetupLoftPolaroidMemories(loftRoot.transform, mats);
+            SetupPlayerToastSystem(systemsRoot.transform);
 
             SerializedObject soEnv = new SerializedObject(envCtrl);
             soEnv.FindProperty("nightSkyboxMaterial").objectReferenceValue = mats["SkyboxNight"];
@@ -9944,6 +9946,267 @@ namespace HachimiWorld.Editor
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
             Debug.Log("[HachimiPlaybackPatch] PATCH_DONE maxAllowedLoadingTime=30 bufferDelayAfterLoad=0 retryUsingAlternateUrl=false preferAlternateUrlForQuest=false defaultRetryCount=0");
+        }
+
+        private static void SetupPlayerToastSystem(Transform systemsRoot)
+        {
+            if (systemsRoot == null)
+            {
+                GameObject found = GameObject.Find("06_VRChat_Systems");
+                if (found != null) systemsRoot = found.transform;
+            }
+            if (systemsRoot == null) return;
+
+            // Remove any prior instance cleanly
+            Transform existingSys = systemsRoot.Find("PlayerToast_System");
+            if (existingSys != null) UnityEngine.Object.DestroyImmediate(existingSys.gameObject);
+            Transform existingRig = systemsRoot.Find("PlayerToast_HudRig");
+            if (existingRig != null) UnityEngine.Object.DestroyImmediate(existingRig.gameObject);
+
+            // Configure crisp Sprite importer for ToastCard_Pill.png
+            string pillPath = "Assets/_HachimiWorld/Textures/UI/ToastCard_Pill.png";
+            TextureImporter ti = AssetImporter.GetAtPath(pillPath) as TextureImporter;
+            if (ti != null)
+            {
+                ti.textureType = TextureImporterType.Sprite;
+                ti.spriteImportMode = SpriteImportMode.Single;
+                ti.sRGBTexture = true;
+                ti.alphaIsTransparency = true;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.filterMode = FilterMode.Bilinear;
+                ti.mipmapEnabled = false;
+                ti.maxTextureSize = 1024;
+                ti.textureCompression = TextureImporterCompression.Uncompressed;
+                ti.SaveAndReimport();
+            }
+
+            // Configure low-latency mono PCM importer for Sfx_PlayerToast_Ding.wav (24 KB)
+            string dingPath = "Assets/_HachimiWorld/Audio/SFX/Sfx_PlayerToast_Ding.wav";
+            AudioImporter ai = AssetImporter.GetAtPath(dingPath) as AudioImporter;
+            if (ai != null)
+            {
+                ai.forceToMono = true;
+                ai.loadInBackground = false;
+                AudioImporterSampleSettings ss = ai.defaultSampleSettings;
+                ss.loadType = AudioClipLoadType.DecompressOnLoad;
+                ss.compressionFormat = AudioCompressionFormat.PCM;
+                ai.defaultSampleSettings = ss;
+                ai.SaveAndReimport();
+            }
+
+            Sprite pillSprite = AssetDatabase.LoadAssetAtPath<Sprite>(pillPath);
+            AudioClip dingClip = AssetDatabase.LoadAssetAtPath<AudioClip>(dingPath);
+            Font chineseFont = AssetDatabase.LoadAssetAtPath<Font>("Assets/_HachimiWorld/Fonts/LXGWWenKaiLite-Medium.ttf");
+            if (chineseFont == null) chineseFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            Material matToastCard = CreateCustomShaderMat("Mat_PlayerToast_Card", "HachimiWorld/OverlayUIToast");
+            matToastCard.SetColor("_Color", Color.white);
+            EditorUtility.SetDirty(matToastCard);
+
+            Material matToastText = CreateCustomShaderMat("Mat_PlayerToast_Text", "HachimiWorld/OverlayUIText");
+            matToastText.SetColor("_Color", Color.white);
+            EditorUtility.SetDirty(matToastText);
+
+            // 1. Always-active controller + 2D local AudioSource
+            GameObject sysObj = new GameObject("PlayerToast_System");
+            sysObj.transform.SetParent(systemsRoot, false);
+            sysObj.transform.localPosition = Vector3.zero;
+            sysObj.transform.localRotation = Quaternion.identity;
+
+            AudioSource chimeSrc = sysObj.AddComponent<AudioSource>();
+            chimeSrc.playOnAwake = false;
+            chimeSrc.loop = false;
+            chimeSrc.spatialBlend = 0f; // 2D local chime audible everywhere in lounge, loft & 404 room
+            chimeSrc.volume = 1.0f;
+            chimeSrc.clip = dingClip;
+
+            // 2. Head-tracked World-Space HUD Canvas rig (inactive at rest, zero scene geometry impact)
+            GameObject hudRig = new GameObject("PlayerToast_HudRig");
+            hudRig.transform.SetParent(systemsRoot, false);
+            hudRig.transform.position = new Vector3(0f, 10f, 0f);
+            hudRig.transform.rotation = Quaternion.identity;
+
+            GameObject canvasObj = new GameObject("Toast_Canvas");
+            canvasObj.transform.SetParent(hudRig.transform, false);
+            Canvas canvas = canvasObj.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            RectTransform cRt = canvasObj.GetComponent<RectTransform>();
+            cRt.sizeDelta = new Vector2(480f, 80f);
+            cRt.localPosition = Vector3.zero;
+            cRt.localRotation = Quaternion.identity;
+            cRt.localScale = new Vector3(0.00068f, 0.00068f, 0.00068f);
+
+            // Card background rounded pill
+            GameObject bgObj = new GameObject("Toast_CardBg");
+            bgObj.transform.SetParent(canvasObj.transform, false);
+            Image bgImg = bgObj.AddComponent<Image>();
+            bgImg.sprite = pillSprite;
+            bgImg.type = Image.Type.Simple;
+            bgImg.material = matToastCard;
+            bgImg.color = Color.white;
+            bgImg.raycastTarget = false;
+            RectTransform bgRt = bgObj.GetComponent<RectTransform>();
+            bgRt.anchorMin = Vector2.zero;
+            bgRt.anchorMax = Vector2.one;
+            bgRt.offsetMin = Vector2.zero;
+            bgRt.offsetMax = Vector2.zero;
+
+            // Left glowing status accent bar
+            GameObject barObj = new GameObject("Toast_AccentBar");
+            barObj.transform.SetParent(canvasObj.transform, false);
+            Image barImg = barObj.AddComponent<Image>();
+            barImg.material = matToastCard;
+            barImg.color = new Color(1.0f, 0.439f, 0.133f, 1.0f);
+            barImg.raycastTarget = false;
+            RectTransform barRt = barObj.GetComponent<RectTransform>();
+            barRt.anchorMin = new Vector2(0.5f, 0.5f);
+            barRt.anchorMax = new Vector2(0.5f, 0.5f);
+            barRt.anchoredPosition = new Vector2(-214f, 0f);
+            barRt.sizeDelta = new Vector2(5f, 38f);
+
+            // Left musical / dot glyph
+            GameObject iconObj = new GameObject("Toast_IconGlyph");
+            iconObj.transform.SetParent(canvasObj.transform, false);
+            Text iconTxt = iconObj.AddComponent<Text>();
+            iconTxt.font = chineseFont;
+            iconTxt.fontSize = 24;
+            iconTxt.fontStyle = FontStyle.Bold;
+            iconTxt.alignment = TextAnchor.MiddleCenter;
+            iconTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            iconTxt.verticalOverflow = VerticalWrapMode.Overflow;
+            iconTxt.material = matToastText;
+            iconTxt.color = new Color(1.0f, 0.439f, 0.133f, 1.0f);
+            iconTxt.text = "♪";
+            iconTxt.raycastTarget = false;
+            RectTransform iconRt = iconObj.GetComponent<RectTransform>();
+            iconRt.anchorMin = new Vector2(0.5f, 0.5f);
+            iconRt.anchorMax = new Vector2(0.5f, 0.5f);
+            iconRt.anchoredPosition = new Vector2(-188f, 0f);
+            iconRt.sizeDelta = new Vector2(32f, 40f);
+
+            // Main broadcast line
+            GameObject mainObj = new GameObject("Toast_MainLine");
+            mainObj.transform.SetParent(canvasObj.transform, false);
+            Text mainTxt = mainObj.AddComponent<Text>();
+            mainTxt.font = chineseFont;
+            mainTxt.fontSize = 20;
+            mainTxt.fontStyle = FontStyle.Bold;
+            mainTxt.alignment = TextAnchor.MiddleLeft;
+            mainTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            mainTxt.verticalOverflow = VerticalWrapMode.Overflow;
+            mainTxt.material = matToastText;
+            mainTxt.color = new Color(0.965f, 0.941f, 0.902f, 1.0f);
+            mainTxt.text = "访客 推门进店了";
+            mainTxt.raycastTarget = false;
+            RectTransform mainRt = mainObj.GetComponent<RectTransform>();
+            mainRt.anchorMin = new Vector2(0.5f, 0.5f);
+            mainRt.anchorMax = new Vector2(0.5f, 0.5f);
+            mainRt.anchoredPosition = new Vector2(22f, 12f);
+            mainRt.sizeDelta = new Vector2(376f, 28f);
+
+            // Sub line
+            GameObject subObj = new GameObject("Toast_SubLine");
+            subObj.transform.SetParent(canvasObj.transform, false);
+            Text subTxt = subObj.AddComponent<Text>();
+            subTxt.font = chineseFont;
+            subTxt.fontSize = 13;
+            subTxt.fontStyle = FontStyle.Normal;
+            subTxt.alignment = TextAnchor.MiddleLeft;
+            subTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            subTxt.verticalOverflow = VerticalWrapMode.Overflow;
+            subTxt.material = matToastText;
+            subTxt.color = new Color(0.757f, 0.714f, 0.651f, 1.0f);
+            subTxt.text = "欢迎光临基米黑胶唱片行 · 当前在店 1 人";
+            subTxt.raycastTarget = false;
+            RectTransform subRt = subObj.GetComponent<RectTransform>();
+            subRt.anchorMin = new Vector2(0.5f, 0.5f);
+            subRt.anchorMax = new Vector2(0.5f, 0.5f);
+            subRt.anchoredPosition = new Vector2(22f, -13f);
+            subRt.sizeDelta = new Vector2(376f, 22f);
+
+            hudRig.SetActive(false);
+
+            HachimiPlayerToast toast = sysObj.AddUdonSharpComponent<HachimiPlayerToast>();
+            SerializedObject so = new SerializedObject(toast);
+            so.FindProperty("hudRoot").objectReferenceValue = hudRig;
+            so.FindProperty("cardBackgroundImage").objectReferenceValue = bgImg;
+            so.FindProperty("accentBarImage").objectReferenceValue = barImg;
+            so.FindProperty("iconGlyphText").objectReferenceValue = iconTxt;
+            so.FindProperty("mainLineText").objectReferenceValue = mainTxt;
+            so.FindProperty("subLineText").objectReferenceValue = subTxt;
+            so.FindProperty("chimeAudio").objectReferenceValue = chimeSrc;
+            so.FindProperty("dingClip").objectReferenceValue = dingClip;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            UdonSharpEditorUtility.CopyProxyToUdon(toast);
+            EditorUtility.SetDirty(toast);
+            EditorUtility.SetDirty(sysObj);
+            EditorUtility.SetDirty(hudRig);
+        }
+
+        [MenuItem("HachimiWorld/Patch Player Join-Leave Toast In Scene")]
+        public static void ApplyPlayerToastPatchBatch()
+        {
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            EnsureAllUdonSharpProgramAssets();
+
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            GameObject sysRoot = GameObject.Find("06_VRChat_Systems");
+            if (sysRoot == null)
+            {
+                Debug.LogError("[HachimiToastPatch] 06_VRChat_Systems not found in MainLounge.unity!");
+                return;
+            }
+
+            SetupPlayerToastSystem(sysRoot.transform);
+
+            // Capture a real 1280x720 desktop-FOV preview of the floating Toast in the lounge!
+            Transform hudRig = sysRoot.transform.Find("PlayerToast_HudRig");
+            if (hudRig != null)
+            {
+                Vector3 camPos = new Vector3(0.0f, 1.58f, -1.65f);
+                Quaternion camRot = Quaternion.LookRotation((new Vector3(0.0f, 1.55f, 3.6f) - camPos).normalized, Vector3.up);
+                hudRig.gameObject.SetActive(true);
+                hudRig.position = camPos + camRot * new Vector3(0f, 0.305f, 0.72f);
+                hudRig.rotation = camRot;
+                Canvas.ForceUpdateCanvases();
+
+                GameObject camObj = new GameObject("TempToastPreviewCam");
+                Camera cam = camObj.AddComponent<Camera>();
+                cam.transform.position = camPos;
+                cam.transform.rotation = camRot;
+                cam.fieldOfView = 60f;
+                cam.nearClipPlane = 0.05f;
+                cam.farClipPlane = 120f;
+                RenderTexture rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                Texture2D shot = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+                shot.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+                shot.Apply();
+                RenderTexture.active = null;
+                cam.targetTexture = null;
+                string previewOut = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", ".local", "player_toast_preview.png"));
+                Directory.CreateDirectory(Path.GetDirectoryName(previewOut));
+                File.WriteAllBytes(previewOut, shot.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(shot);
+                rt.Release();
+                UnityEngine.Object.DestroyImmediate(rt);
+                UnityEngine.Object.DestroyImmediate(camObj);
+
+                // Restore inactive resting state before saving scene
+                hudRig.position = new Vector3(0f, 10f, 0f);
+                hudRig.rotation = Quaternion.identity;
+                hudRig.gameObject.SetActive(false);
+                Debug.Log($"[HachimiToastPatch] PREVIEW_SAVED={previewOut}");
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+
+            var gate = SceneGeometryAuditor.RunFullSceneAudit(true);
+            Debug.Log($"[HachimiToastPatch] PATCH_DONE HARD_GATE={(gate.Passed ? "PASS" : "FAIL")} Props={gate.PropsAudited} Clips={gate.Clips} Floats={gate.Floats} Overhangs={gate.Overhangs} Sunks={gate.Sunks} BadTilts={gate.BadTilts}");
         }
 
         private static void WriteResult(string text)
