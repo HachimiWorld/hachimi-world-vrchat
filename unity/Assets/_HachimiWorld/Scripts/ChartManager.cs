@@ -217,10 +217,6 @@ namespace HachimiWorld
             string actionVerb = channelIdx == 1 ? "换一批" : "刷新";
             SetStatus(triggerFlip ? $"正在{actionVerb}「{chName}」……" : $"正在加载「{chName}」……");
             UpdateChannelPanelStatus(triggerFlip ? $"{chName} · {actionVerb}中" : $"{chName} · 加载中");
-            if (playerBridge != null)
-            {
-                playerBridge.ResetFullRandomProbe();
-            }
 
             Debug.Log($"[Hachimi#1641] CHANNEL_REQ ch={channelIdx} ({chName}, refresh={triggerFlip}) url={targetUrl.Get()}");
             VRCStringDownloader.LoadUrl(targetUrl, (IUdonEventReceiver)this);

@@ -12,16 +12,31 @@ using VRC.Udon.Common.Interfaces;
 namespace HachimiWorld
 {
     /// <summary>
-    /// Bridges TurntableController & ChartManager with ProTV 3 (TVManager) and AudioLink using the
-    /// official production /vrc/* protocol (#1641/#1676/#1660):
-    /// - 3 channels x 80-slot A/B/C/D ring (240 flat audio + direct R2 cover VRCUrls)
-    /// - 8 rotating global random slots (0..7: /vrc/random/next, /vrc/random/audio, direct R2 JPEG covers)
-    /// - Client-side ReplayGain loudness equalization via the single `replay_gain` dB field.
+    /// Explicit finite-state playback engine bridging TurntableController & ChartManager with ProTV 3.
+    ///
+    /// Design invariants (eliminates track snap-back, track-end races, and mid-fade ReplayGain jumps):
+    /// 1. Single explicit playback state (_state): Idle / FetchingRandom / CooldownWait / Loading / Playing / Paused / Error.
+    /// 2. Track-epoch guard: _TvMediaEnd() auto-advances ONLY when _state == StatePlaying,
+    ///    !tv.IsLoadingMedia, and turntableController.GetTrackEpoch() == _playingEpoch.
+    /// 3. Staged ReplayGain: switching tracks stages _stagedGainDb without altering the currently playing
+    ///    song's volume; _appliedGainDb commits strictly inside _TvMediaReady() as the new track starts.
+    /// 4. Latest-wins cooldown queue: rapid switches within VRChat's 6s video rate-limit collapse into
+    ///    one pending slot and dispatch cleanly once ProTV is idle and cooldown expires.
     /// </summary>
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class PlayerBridge : TVPlugin
     {
         private const int SlotsPerChannel = 80; // 4-buffer ring: a(0..19), b(20..39), c(40..59), d(60..79)
+        private const float RateLimitCooldownSeconds = 6.1f;
+
+        // Explicit mutually-exclusive FSM states
+        private const int StateIdle           = 0;
+        private const int StateFetchingRandom = 1;
+        private const int StateCooldownWait   = 2;
+        private const int StateLoading        = 3;
+        private const int StatePlaying        = 4;
+        private const int StatePaused         = 5;
+        private const int StateError          = 6;
 
         [Header("Multi-Channel 4-Buffer Ring Flat URLs (3 channels x 80 slots = 240)")]
         [SerializeField] private VRCUrl[] channelAudioUrls;
@@ -46,34 +61,43 @@ namespace HachimiWorld
         [SerializeField] private float autoPlayDelaySeconds = 6.5f;
         [SerializeField] private int videoPlayerCount = 3;
 
-        private float _uiTimer = 0f;
-        private int _lastRequestedSlot = -1;
+        // FSM core state
+        private int _state = StateIdle;
         private bool _autoPlayScheduled = false;
-        private bool _hasUserTriggeredTrack = false;
-        private int _playbackEpoch = 0;
+        private bool _autoPlayConsumed = false;
         private float _nextSafeLoadTime = -10f;
-        private bool _hasPendingMedia = false;
-        private VRCUrl _pendingMediaUrl;
-        private string _pendingMediaTitle = "";
-        private string _pendingMediaStatus = "";
+        private float _uiTimer = 0f;
         private string _statusPrefix = "等待播放 · 放置黑胶唱片至唱机即可播放";
 
-        private bool _randomRequestInFlight = false;
+        // Epoch tracking (aligned with TurntableController._trackEpoch)
+        private int _queuedEpoch = -1;
+        private int _loadingEpoch = -1;
+        private int _playingEpoch = -1;
+        private int _lastRequestedSlot = -1;
+
+        // Single-slot latest-wins pending load queue (active iff _state == StateCooldownWait)
+        private VRCUrl _queuedUrl;
+        private string _queuedTitle = "";
+        private string _queuedStatus = "";
+        private VRCUrl _loadingUrl;
+        private string _loadingTitle = "";
+        private string _loadingStatus = "";
+
+        // Full-catalog random fetch state
         private int _randomSlotCursor = -1;
         private int _pendingRandomSlot = -1;
         private int _randomRequestEpoch = 0;
-        private int _inFlightRandomEpoch = 0;
+        private int _inFlightRandomEpoch = -1;
+
+        // Dedicated Now Playing cover downloader
         private VRCImageDownloader _nowPlayingCoverDownloader;
         private string _expectedCoverUrl = "";
 
-        // Client-side ReplayGain loudness equalization (official single `replay_gain` dB field)
+        // Staged -> Loading -> Applied ReplayGain pipeline (prevents abrupt volume jumps on outgoing tracks)
         private float _userVolume = -1f;
-        private float _activeGainDb = 0f;
-        private float _lastAutoRecoverTime = -999f;
-        private int _recoveryPlaybackEpoch = -1;
-        private int _recoveryChannel = -1;
-        private int _recoveryWallSlot = -1;
-        private bool _recoveryWasRandom = false;
+        private float _appliedGainDb = 0f;
+        private float _loadingGainDb = 0f;
+        private float _stagedGainDb = 0f;
 
         public override void Start()
         {
@@ -86,18 +110,18 @@ namespace HachimiWorld
         {
             if (!hasTV) return;
 
-            float now = Time.realtimeSinceStartup;
-            if (_hasPendingMedia)
+            if (_state == StateCooldownWait)
             {
+                float now = Time.realtimeSinceStartup;
                 if (now >= _nextSafeLoadTime && !tv.IsLoadingMedia)
                 {
-                    DispatchPendingMedia();
+                    DispatchQueuedTrack();
                 }
                 else if (tv.IsLoadingMedia)
                 {
                     _statusPrefix = "等待当前加载完成，随后自动切歌……";
                 }
-                else if (now < _nextSafeLoadTime)
+                else
                 {
                     int remain = Mathf.Max(1, Mathf.CeilToInt(_nextSafeLoadTime - now));
                     _statusPrefix = $"切歌冷却中（约 {remain} 秒后加载）……";
@@ -110,69 +134,121 @@ namespace HachimiWorld
             UpdateStatusDisplay();
         }
 
-        private void RequestMediaLoad(VRCUrl mainUrl, string title, string loadingStatus)
+        #region Track Scheduling & FSM Transitions
+
+        private bool IsTransitioningTrack()
+        {
+            return _state == StateFetchingRandom || _state == StateCooldownWait || _state == StateLoading;
+        }
+
+        private void CancelInFlightRandom()
+        {
+            _randomRequestEpoch++;
+            _inFlightRandomEpoch = -1;
+        }
+
+        private void RequestTrackLoad(int trackEpoch, VRCUrl mainUrl, string title, string loadingStatus)
         {
             if (!hasTV || mainUrl == null || string.IsNullOrEmpty(mainUrl.Get())) return;
 
-            _hasUserTriggeredTrack = true;
-            _playbackEpoch++;
-            _recoveryPlaybackEpoch = -1;
+            _autoPlayConsumed = true;
+            CancelInFlightRandom();
 
-            _pendingMediaUrl = mainUrl;
-            _pendingMediaTitle = title;
-            _pendingMediaStatus = loadingStatus;
-            _hasPendingMedia = true;
+            _queuedEpoch = trackEpoch;
+            _queuedUrl = mainUrl;
+            _queuedTitle = title;
+            _queuedStatus = loadingStatus;
 
-            // Never call tv._Stop() during load: VPManager.Stop() mutes speakers via Hide(), and late OnVideoReady
-            // after stop/timeout skips prepareMedia(). Instead queue the latest track cleanly until ProTV is idle
-            // and VRChat's 6s rate-limit window has elapsed.
             float now = Time.realtimeSinceStartup;
             if (now >= _nextSafeLoadTime && !tv.IsLoadingMedia)
             {
-                DispatchPendingMedia();
-            }
-            else if (tv.IsLoadingMedia)
-            {
-                _statusPrefix = "等待当前加载完成，随后自动切歌……";
-                UpdateStatusDisplay();
+                DispatchQueuedTrack();
             }
             else
             {
-                int remain = Mathf.Max(1, Mathf.CeilToInt(_nextSafeLoadTime - now));
-                _statusPrefix = $"切歌冷却中（约 {remain} 秒后加载）……";
+                _state = StateCooldownWait;
+                if (tv.IsLoadingMedia)
+                {
+                    _statusPrefix = "等待当前加载完成，随后自动切歌……";
+                }
+                else
+                {
+                    int remain = Mathf.Max(1, Mathf.CeilToInt(_nextSafeLoadTime - now));
+                    _statusPrefix = $"切歌冷却中（约 {remain} 秒后加载）……";
+                }
                 UpdateStatusDisplay();
             }
         }
 
-        private void DispatchPendingMedia()
+        private void DispatchQueuedTrack()
         {
-            if (!hasTV || !_hasPendingMedia) return;
-            VRCUrl urlToLoad = _pendingMediaUrl;
-            string titleToLoad = _pendingMediaTitle;
-            string statusToShow = _pendingMediaStatus;
-            _hasPendingMedia = false;
+            if (!hasTV || _queuedUrl == null || string.IsNullOrEmpty(_queuedUrl.Get()))
+            {
+                _state = StateIdle;
+                return;
+            }
 
-            if (urlToLoad == null || string.IsNullOrEmpty(urlToLoad.Get())) return;
+            VRCUrl urlToLoad = _queuedUrl;
+            string titleToLoad = _queuedTitle;
+            string statusToShow = _queuedStatus;
+            _loadingEpoch = _queuedEpoch;
+            _loadingUrl = urlToLoad;
+            _loadingTitle = titleToLoad;
+            _loadingStatus = statusToShow;
+            _loadingGainDb = _stagedGainDb;
+            _queuedUrl = null;
 
-            _nextSafeLoadTime = Time.realtimeSinceStartup + 6.1f;
+            _state = StateLoading;
+            _nextSafeLoadTime = Time.realtimeSinceStartup + RateLimitCooldownSeconds;
             _statusPrefix = statusToShow;
             UpdateStatusDisplay();
+
             tv.ChangeMedia(urlToLoad, VRCUrl.Empty, titleToLoad);
         }
 
         /// <summary>
-        /// Called by TurntableController when a remote player takes over and selects a new track,
-        /// so any locally queued cooldown track never overwrites the newer room track.
+        /// Called by TurntableController.OnDeserialization() when a remote player selects a new track.
+        /// Stages the incoming track's ReplayGain without altering the outgoing song's volume,
+        /// and cancels any stale local queued track or random request.
         /// </summary>
-        public void CancelPendingMediaFromRemote()
+        public void OnRemoteTrackChanged(int newTrackEpoch, float stagedGainDb)
         {
-            _hasUserTriggeredTrack = true;
-            _hasPendingMedia = false;
-            _randomRequestInFlight = false;
-            _randomRequestEpoch++;
-            _playbackEpoch++;
-            _recoveryPlaybackEpoch = -1;
+            _autoPlayConsumed = true;
+            CancelInFlightRandom();
+            _queuedUrl = null;
+            float clamped = Mathf.Clamp(stagedGainDb, -18f, 6f);
+            _stagedGainDb = clamped;
+            _loadingEpoch = newTrackEpoch;
+
+            // Late-joiner edge case: ProTV already fired _TvMediaReady() before TurntableController synced.
+            // No outgoing song exists, so align epoch and apply ReplayGain immediately.
+            if (hasTV && _playingEpoch <= 0 && newTrackEpoch > 0 && _state == StatePlaying && !tv.IsLoadingMedia)
+            {
+                _playingEpoch = newTrackEpoch;
+                _loadingGainDb = clamped;
+                _appliedGainDb = clamped;
+                ApplyEffectiveVolume();
+                UpdateStatusDisplay();
+                return;
+            }
+
+            if (_state == StateLoading)
+            {
+                // ProTV's _TvMediaChange arrived slightly ahead of TurntableController sync; update in-flight gain.
+                _loadingGainDb = clamped;
+            }
+            else if (_state == StateCooldownWait || _state == StateFetchingRandom)
+            {
+                _loadingGainDb = clamped;
+                _state = StateLoading;
+                _statusPrefix = $"正在同步曲目（{GetActivePlayerName()}）……";
+                UpdateStatusDisplay();
+            }
         }
+
+        #endregion
+
+        #region Public Playback Commands (Preserved Scene & Script Contract)
 
         public void PlayChannelSlot(int channelIdx, int backendSlot, int wallSlot, string trackTitle, string artistName)
         {
@@ -201,8 +277,6 @@ namespace HachimiWorld
                 return;
             }
 
-            _randomRequestEpoch++;
-            _randomRequestInFlight = false;
             string title = $"No.{wallSlot + 1:00} {trackTitle} - {artistName}";
             _lastRequestedSlot = flatIdx;
             if (chartManager != null)
@@ -210,72 +284,9 @@ namespace HachimiWorld
                 chartManager.PrioritizeSlot(wallSlot);
             }
 
-            UnityEngine.Debug.Log($"[Hachimi#1641] AUDIO_LOAD type=channel ch={channelIdx} slot={backendSlot} wall={wallSlot} url={mainUrl.Get()}");
-            RequestMediaLoad(mainUrl, title, $"正在加载第 {wallSlot + 1:00} 槽曲目……");
-        }
-
-        public void SetPlayingChannel(bool shouldPlay, int channelIdx, int backendSlot, int wallSlot, string trackTitle, string artistName)
-        {
-            if (!hasTV) return;
-            if (shouldPlay)
-            {
-                if (_hasPendingMedia || tv.IsLoadingMedia) return;
-                if (tv.IsStopped || tv.IsWaitingForMedia || tv.errorState == TVErrorState.FAILED)
-                {
-                    PlayChannelSlot(channelIdx, backendSlot, wallSlot, trackTitle, artistName);
-                }
-                else
-                {
-                    tv._Play();
-                }
-            }
-            else
-            {
-                if (_hasPendingMedia)
-                {
-                    _hasPendingMedia = false;
-                    _statusPrefix = $"已暂停 · {GetActivePlayerName()}";
-                    UpdateStatusDisplay();
-                    return;
-                }
-                tv._Pause();
-            }
-        }
-
-        public void LoadChannelSlotCover(int channelIdx, int backendSlot)
-        {
-            if (backendSlot < 0 || backendSlot >= SlotsPerChannel) return;
-            int flatIdx = channelIdx * SlotsPerChannel + backendSlot;
-            if (channelCoverUrls == null || flatIdx < 0 || flatIdx >= channelCoverUrls.Length) return;
-            VRCUrl url = channelCoverUrls[flatIdx];
-            if (url == null || string.IsNullOrEmpty(url.Get())) return;
-            DownloadNowPlayingCover(url);
-        }
-
-        public void PlayCustomUrl(VRCUrl url)
-        {
-            if (!hasTV)
-            {
-                UnityEngine.Debug.LogWarning("[Hachimi#1699] PlayerBridge has no TVManager assigned for custom URL.");
-                return;
-            }
-            if (url == null || string.IsNullOrEmpty(url.Get()))
-            {
-                return;
-            }
-
-            _randomRequestEpoch++;
-            _randomRequestInFlight = false;
-            string raw = url.Get().Trim();
-            _lastRequestedSlot = -999;
-
-            if (turntableController != null)
-            {
-                turntableController.SetCustomUrlPlaying(raw);
-            }
-
-            UnityEngine.Debug.Log($"[Hachimi#1699] ChangeMedia customUrl={raw}");
-            RequestMediaLoad(url, "链接点歌", "正在加载外部链接……");
+            int epoch = turntableController != null ? turntableController.GetTrackEpoch() : 0;
+            UnityEngine.Debug.Log($"[Hachimi#1641] AUDIO_LOAD type=channel epoch={epoch} ch={channelIdx} slot={backendSlot} wall={wallSlot} url={mainUrl.Get()}");
+            RequestTrackLoad(epoch, mainUrl, title, $"正在加载第 {wallSlot + 1:00} 槽曲目……");
         }
 
         public void PlayRandomSlot(int randomSlot, string trackTitle, string artistName)
@@ -289,15 +300,54 @@ namespace HachimiWorld
             string title = $"{trackTitle} - {artistName}";
             _lastRequestedSlot = -100 - randomSlot;
 
-            UnityEngine.Debug.Log($"[Hachimi#1641] AUDIO_LOAD type=random slot={randomSlot} url={mainUrl.Get()}");
-            RequestMediaLoad(mainUrl, title, "正在加载随机曲目……");
+            int epoch = turntableController != null ? turntableController.GetTrackEpoch() : 0;
+            UnityEngine.Debug.Log($"[Hachimi#1641] AUDIO_LOAD type=random epoch={epoch} slot={randomSlot} url={mainUrl.Get()}");
+            RequestTrackLoad(epoch, mainUrl, title, "正在加载随机曲目……");
+        }
+
+        public void PlayCustomUrl(VRCUrl url)
+        {
+            if (!hasTV || url == null || string.IsNullOrEmpty(url.Get())) return;
+
+            string raw = url.Get().Trim();
+            _lastRequestedSlot = -999;
+
+            if (turntableController != null)
+            {
+                turntableController.SetCustomUrlPlaying(raw);
+            }
+
+            int epoch = turntableController != null ? turntableController.GetTrackEpoch() : 0;
+            UnityEngine.Debug.Log($"[Hachimi#1699] ChangeMedia customUrl={raw} epoch={epoch}");
+            RequestTrackLoad(epoch, url, "链接点歌", "正在加载外部链接……");
+        }
+
+        public void SetPlayingChannel(bool shouldPlay, int channelIdx, int backendSlot, int wallSlot, string trackTitle, string artistName)
+        {
+            if (!hasTV) return;
+            if (shouldPlay)
+            {
+                if (IsTransitioningTrack() || tv.IsLoadingMedia) return;
+                if (_state == StateError || tv.IsStopped || tv.IsWaitingForMedia || tv.errorState == TVErrorState.FAILED)
+                {
+                    PlayChannelSlot(channelIdx, backendSlot, wallSlot, trackTitle, artistName);
+                }
+                else
+                {
+                    tv._Play();
+                }
+            }
+            else
+            {
+                PauseOrCancelPending();
+            }
         }
 
         public void SetPlayingRandom(int randomSlot, string trackTitle, string artistName)
         {
             if (!hasTV) return;
-            if (_hasPendingMedia || tv.IsLoadingMedia) return;
-            if (tv.IsStopped || tv.IsWaitingForMedia || tv.errorState == TVErrorState.FAILED)
+            if (IsTransitioningTrack() || tv.IsLoadingMedia) return;
+            if (_state == StateError || tv.IsStopped || tv.IsWaitingForMedia || tv.errorState == TVErrorState.FAILED)
             {
                 PlayRandomSlot(randomSlot, trackTitle, artistName);
             }
@@ -307,9 +357,66 @@ namespace HachimiWorld
             }
         }
 
+        private void PauseOrCancelPending()
+        {
+            if (_state == StateCooldownWait || _state == StateFetchingRandom)
+            {
+                CancelInFlightRandom();
+                _queuedUrl = null;
+                _state = StatePaused;
+                _statusPrefix = $"已暂停 · {GetActivePlayerName()}";
+                UpdateStatusDisplay();
+                return;
+            }
+            tv._Pause();
+        }
+
+        public void StopPlayback()
+        {
+            if (!hasTV) return;
+            CancelInFlightRandom();
+            _queuedUrl = null;
+            _state = StatePaused;
+            tv._Stop();
+        }
+
+        public void ReloadCurrent()
+        {
+            if (!hasTV) return;
+            _autoPlayConsumed = true;
+            if (turntableController != null && !turntableController.IsPlayingCustomUrl())
+            {
+                turntableController.ReplayCurrentTrack();
+                return;
+            }
+
+            if (!tv.IsLoadingMedia && Time.realtimeSinceStartup >= _nextSafeLoadTime)
+            {
+                _loadingEpoch = turntableController != null ? turntableController.GetTrackEpoch() : _loadingEpoch;
+                _loadingGainDb = _stagedGainDb;
+                _state = StateLoading;
+                _nextSafeLoadTime = Time.realtimeSinceStartup + RateLimitCooldownSeconds;
+                _statusPrefix = "正在重新加载……";
+                UpdateStatusDisplay();
+                tv._ReloadMedia();
+            }
+            else
+            {
+                int remain = Mathf.Max(1, Mathf.CeilToInt(_nextSafeLoadTime - Time.realtimeSinceStartup));
+                _statusPrefix = tv.IsLoadingMedia
+                    ? "正在加载中，请稍候……"
+                    : $"切歌冷却中，请约 {remain} 秒后重试";
+                UpdateStatusDisplay();
+            }
+        }
+
+        #endregion
+
+        #region Full-Catalog Random Request
+
         public bool TryRequestFullCatalogRandom()
         {
-            if (_randomRequestInFlight) return false;
+            if (_state == StateFetchingRandom) return true;
             if (randomNextUrls == null || randomNextUrls.Length == 0 || randomAudioUrls == null || randomAudioUrls.Length == 0)
             {
                 return false;
@@ -322,61 +429,29 @@ namespace HachimiWorld
                 return false;
             }
 
-            _hasUserTriggeredTrack = true;
+            _autoPlayConsumed = true;
+            _queuedUrl = null;
             _randomRequestEpoch++;
             _inFlightRandomEpoch = _randomRequestEpoch;
             _pendingRandomSlot = _randomSlotCursor;
-            _randomRequestInFlight = true;
+            _state = StateFetchingRandom;
             _statusPrefix = "正在从全站曲库抽取曲目……";
             UpdateStatusDisplay();
+
             UnityEngine.Debug.Log($"[Hachimi#1641] RANDOM_NEXT_REQ slot={_pendingRandomSlot} url={nextUrl.Get()}");
             VRCStringDownloader.LoadUrl(nextUrl, (IUdonEventReceiver)this);
             return true;
         }
 
-        public void ResetFullRandomProbe()
-        {
-            _randomRequestInFlight = false;
-        }
-
-        public void LoadRandomCover(int randomSlot)
-        {
-            if (randomCoverUrls == null || randomSlot < 0 || randomSlot >= randomCoverUrls.Length) return;
-            VRCUrl url = randomCoverUrls[randomSlot];
-            if (url == null || string.IsNullOrEmpty(url.Get())) return;
-            DownloadNowPlayingCover(url);
-        }
-
-        public void CancelPendingNowPlayingCover()
-        {
-            _expectedCoverUrl = "";
-        }
-
-        private void DownloadNowPlayingCover(VRCUrl url)
-        {
-            if (url == null || string.IsNullOrEmpty(url.Get())) return;
-            if (chartManager != null)
-            {
-                chartManager.YieldCoverQueueForNowPlaying();
-            }
-            if (_nowPlayingCoverDownloader == null)
-            {
-                _nowPlayingCoverDownloader = new VRCImageDownloader();
-            }
-            _expectedCoverUrl = url.Get();
-            TextureInfo texInfo = new TextureInfo();
-            texInfo.GenerateMipMaps = true;
-            _nowPlayingCoverDownloader.DownloadImage(url, null, (IUdonEventReceiver)this, texInfo);
-        }
-
         public override void OnStringLoadSuccess(IVRCStringDownload result)
         {
-            _randomRequestInFlight = false;
             if (_inFlightRandomEpoch != _randomRequestEpoch)
             {
-                UnityEngine.Debug.Log("[Hachimi#1641] Ignoring stale random response superseded by manual selection.");
+                UnityEngine.Debug.Log("[Hachimi#1641] Ignoring stale random response superseded by newer selection.");
                 return;
             }
+            _inFlightRandomEpoch = -1;
+
             int fallbackSlot = _pendingRandomSlot;
             string json = result != null ? result.Result : "";
 
@@ -385,6 +460,7 @@ namespace HachimiWorld
                 rootToken.TokenType != TokenType.DataDictionary)
             {
                 UnityEngine.Debug.LogWarning("[Hachimi#1641] Invalid random track JSON, falling back to local shuffle bag.");
+                _state = StateIdle;
                 if (turntableController != null) turntableController.SelectRandomWallSlot();
                 return;
             }
@@ -411,19 +487,61 @@ namespace HachimiWorld
 
         public override void OnStringLoadError(IVRCStringDownload result)
         {
-            _randomRequestInFlight = false;
             if (_inFlightRandomEpoch != _randomRequestEpoch)
             {
                 UnityEngine.Debug.Log("[Hachimi#1641] Ignoring stale random error superseded by newer selection.");
                 return;
             }
+            _inFlightRandomEpoch = -1;
+            _state = StateIdle;
+
             int code = result != null ? result.ErrorCode : -1;
             string err = result != null ? result.Error : "";
-            UnityEngine.Debug.LogWarning($"[Hachimi#1641] RANDOM_NEXT_ERR code={code} err={err} slot={_pendingRandomSlot}; falling back to Fisher-Yates for this click.");
+            UnityEngine.Debug.LogWarning($"[Hachimi#1641] RANDOM_NEXT_ERR code={code} err={err} slot={_pendingRandomSlot}; falling back to Fisher-Yates.");
             if (turntableController != null)
             {
                 turntableController.SelectRandomWallSlot();
             }
+        }
+
+        #endregion
+
+        #region Dedicated Now Playing Cover Downloader
+
+        public void LoadChannelSlotCover(int channelIdx, int backendSlot)
+        {
+            if (backendSlot < 0 || backendSlot >= SlotsPerChannel) return;
+            int flatIdx = channelIdx * SlotsPerChannel + backendSlot;
+            if (channelCoverUrls == null || flatIdx < 0 || flatIdx >= channelCoverUrls.Length) return;
+            DownloadNowPlayingCover(channelCoverUrls[flatIdx]);
+        }
+
+        public void LoadRandomCover(int randomSlot)
+        {
+            if (randomCoverUrls == null || randomSlot < 0 || randomSlot >= randomCoverUrls.Length) return;
+            DownloadNowPlayingCover(randomCoverUrls[randomSlot]);
+        }
+
+        public void CancelPendingNowPlayingCover()
+        {
+            _expectedCoverUrl = "";
+        }
+
+        private void DownloadNowPlayingCover(VRCUrl url)
+        {
+            if (url == null || string.IsNullOrEmpty(url.Get())) return;
+            if (chartManager != null)
+            {
+                chartManager.YieldCoverQueueForNowPlaying();
+            }
+            if (_nowPlayingCoverDownloader == null)
+            {
+                _nowPlayingCoverDownloader = new VRCImageDownloader();
+            }
+            _expectedCoverUrl = url.Get();
+            TextureInfo texInfo = new TextureInfo();
+            texInfo.GenerateMipMaps = true;
+            _nowPlayingCoverDownloader.DownloadImage(url, null, (IUdonEventReceiver)this, texInfo);
         }
 
         public override void OnImageLoadSuccess(IVRCImageDownload result)
@@ -431,11 +549,8 @@ namespace HachimiWorld
             if (chartManager != null) chartManager.ResumeCoverQueueNow();
             if (result == null || result.Result == null) return;
             string loadedUrl = result.Url != null ? result.Url.Get() : "";
-            if (string.IsNullOrEmpty(_expectedCoverUrl) || loadedUrl != _expectedCoverUrl)
-            {
-                UnityEngine.Debug.Log($"[Hachimi#1641] Rejected stale NowPlaying cover ({loadedUrl} != expected {_expectedCoverUrl}).");
-                return;
-            }
+            if (string.IsNullOrEmpty(_expectedCoverUrl) || loadedUrl != _expectedCoverUrl) return;
+
             UnityEngine.Debug.Log($"[Hachimi#1641] NP_COVER_OK size={result.Result.width}x{result.Result.height} url={loadedUrl}");
             if (turntableController != null)
             {
@@ -451,57 +566,43 @@ namespace HachimiWorld
             UnityEngine.Debug.LogWarning($"[Hachimi#1641] NP_COVER_ERR err={err} msg={msg} expected={_expectedCoverUrl}");
         }
 
-        public void StopPlayback()
+        #endregion
+
+        #region ReplayGain & Volume Control (Staged Until _TvMediaReady)
+
+        /// <summary>
+        /// Stages the next track's ReplayGain WITHOUT altering the currently playing song's volume.
+        /// Applied atomically when _TvMediaReady() fires for the new track.
+        /// </summary>
+        public void StageTrackGainDb(float gainDb)
         {
-            if (!hasTV) return;
-            _hasPendingMedia = false;
-            _recoveryPlaybackEpoch = -1;
-            tv._Stop();
+            _stagedGainDb = Mathf.Clamp(gainDb, -18f, 6f);
         }
 
-        public void ReloadCurrent()
+        /// <summary>
+        /// Called when ChartManager hydrates metadata for a track that started before the initial chart list arrived.
+        /// Applies immediately ONLY if that exact trackEpoch is already actively playing.
+        /// </summary>
+        public void UpdateHydratedGainDb(float gainDb, int trackEpoch)
         {
-            if (!hasTV) return;
-            _hasUserTriggeredTrack = true;
-            _recoveryPlaybackEpoch = -1;
-            _statusPrefix = "正在重新加载……";
-            UpdateStatusDisplay();
-            if ((tv.IsStopped || tv.IsWaitingForMedia || tv.errorState == TVErrorState.FAILED) && turntableController != null)
+            float clamped = Mathf.Clamp(gainDb, -18f, 6f);
+            _stagedGainDb = clamped;
+            if (_state == StatePlaying && _playingEpoch == trackEpoch)
             {
-                turntableController.ReplayCurrentTrack();
+                _loadingGainDb = clamped;
+                _appliedGainDb = clamped;
+                ApplyEffectiveVolume();
+                UpdateStatusDisplay();
             }
-            else if (Time.realtimeSinceStartup >= _nextSafeLoadTime && !tv.IsLoadingMedia)
+            else if (_state == StateLoading && _loadingEpoch == trackEpoch)
             {
-                _nextSafeLoadTime = Time.realtimeSinceStartup + 6.1f;
-                tv._ReloadMedia();
+                _loadingGainDb = clamped;
             }
-            else if (turntableController != null)
-            {
-                turntableController.ReplayCurrentTrack();
-            }
-        }
-
-        public void ForceReloadTvMedia()
-        {
-            if (!hasTV) return;
-            tv._ReloadMedia();
-        }
-
-        public void SetActiveTrackGainDb(float gainDb)
-        {
-            _activeGainDb = Mathf.Clamp(gainDb, -18f, 6f);
-            RefreshReplayGainDisplay();
-        }
-
-        public void RefreshReplayGainDisplay()
-        {
-            ApplyEffectiveVolume();
-            UpdateStatusDisplay();
         }
 
         public float GetActiveTrackGainDb()
         {
-            return _activeGainDb;
+            return _appliedGainDb;
         }
 
         public float ComputeEffectiveVolume(float baseUserVolume, float gainDb)
@@ -523,8 +624,7 @@ namespace HachimiWorld
         {
             if (!hasTV) return;
             EnsureUserVolumeInitialized();
-            float effective = ComputeEffectiveVolume(_userVolume, _activeGainDb);
-            tv.ChangeVolume(effective);
+            tv.ChangeVolume(ComputeEffectiveVolume(_userVolume, _appliedGainDb));
         }
 
         public void VolumeUp()
@@ -556,18 +656,16 @@ namespace HachimiWorld
             if (!hasTV || videoPlayerCount <= 1) return;
             int next = (tv.videoPlayer + 1) % videoPlayerCount;
             tv.ChangeVideoPlayer(next);
-            UnityEngine.Debug.Log($"[Hachimi#1641] Switched ProTV video player to index {next}");
             UpdateStatusDisplay();
         }
 
         public void OnChartMetadataUpdated()
         {
-            if (turntableController != null)
-            {
-                turntableController.RefreshVisuals();
-            }
+            if (turntableController != null) turntableController.RefreshVisuals();
             UpdateStatusDisplay();
         }
+
+        #endregion
 
         #region ProTV Events
 
@@ -590,17 +688,13 @@ namespace HachimiWorld
         public void AutoStartSlotZero()
         {
             if (!hasTV || !Networking.IsMaster || !tv.IsWaitingForMedia) return;
-            if (_hasUserTriggeredTrack || _randomRequestInFlight || _hasPendingMedia || tv.IsLoadingMedia) return;
+            if (_autoPlayConsumed || _state != StateIdle || tv.IsLoadingMedia) return;
+
+            _autoPlayConsumed = true;
             if (turntableController != null)
             {
-                if (turntableController.IsRandomMode())
-                {
-                    turntableController.NextTrack();
-                }
-                else
-                {
-                    turntableController.SelectSlot(0);
-                }
+                if (turntableController.IsRandomMode()) turntableController.NextTrack();
+                else turntableController.SelectSlot(0);
             }
             else
             {
@@ -612,32 +706,53 @@ namespace HachimiWorld
         {
             string urlStr = OUT_URL != null ? OUT_URL.Get() : "";
             UnityEngine.Debug.Log($"[Hachimi#1641] _TvMediaChange: {urlStr}");
+
             float now = Time.realtimeSinceStartup;
-            if (_nextSafeLoadTime < now + 6.1f)
+            if (_nextSafeLoadTime < now + RateLimitCooldownSeconds)
             {
-                _nextSafeLoadTime = now + 6.1f;
+                _nextSafeLoadTime = now + RateLimitCooldownSeconds;
             }
-            _statusPrefix = $"正在加载音频（{GetActivePlayerName()}）……";
+            if (_state != StateCooldownWait)
+            {
+                _state = StateLoading;
+                _loadingGainDb = _stagedGainDb;
+                if (turntableController != null)
+                {
+                    _loadingEpoch = turntableController.GetTrackEpoch();
+                }
+                _statusPrefix = $"正在加载音频（{GetActivePlayerName()}）……";
+            }
             UpdateStatusDisplay();
         }
 
         public override void _TvMediaReady()
         {
             base._TvMediaReady();
+
+            // Commit loading track's ReplayGain atomically right before the new track starts playing!
+            _appliedGainDb = _loadingGainDb;
             ApplyEffectiveVolume();
-            UnityEngine.Debug.Log($"[Hachimi#1641] AUDIO_READY dur={tv.videoDuration:F1}s player={GetActivePlayerName()} rg={_activeGainDb:F2}dB slot={_lastRequestedSlot}");
-            _statusPrefix = $"正在播放 · {GetActivePlayerName()}";
+
+            int currentEpoch = turntableController != null ? turntableController.GetTrackEpoch() : -1;
+            _playingEpoch = _loadingEpoch >= 0 ? _loadingEpoch : currentEpoch;
+
+            // Keep StateCooldownWait intact if the user queued an even newer track while this one was loading.
+            if (_state != StateCooldownWait)
+            {
+                _state = StatePlaying;
+                _statusPrefix = $"正在播放 · {GetActivePlayerName()}";
+            }
+
+            UnityEngine.Debug.Log($"[Hachimi#1641] AUDIO_READY epoch={_playingEpoch} dur={tv.videoDuration:F1}s player={GetActivePlayerName()} rg={_appliedGainDb:F2}dB slot={_lastRequestedSlot}");
             if (turntableController != null) turntableController.SyncVisualPlayState(true);
 
-            // Auto-heal stale channel metadata: if backend rotated the channel list since join,
-            // actual audio duration will differ from cached duration -> refresh immediately!
+            // Auto-heal stale channel metadata if actual duration differs from cached duration
             if (chartManager != null && turntableController != null && !turntableController.IsPlayingRandomTrack())
             {
                 float actualDur = tv.videoDuration;
                 int cachedDur = turntableController.GetCurrentTrackDurationFallback();
                 if (actualDur > 5f && cachedDur > 5 && Mathf.Abs(actualDur - cachedDur) > 3.0f)
                 {
-                    UnityEngine.Debug.Log($"[Hachimi#1641] Duration mismatch detected (playing={actualDur:F1}s vs cached={cachedDur}s); refreshing channel list!");
                     chartManager.RequestRefreshIfStale(12f);
                 }
             }
@@ -648,13 +763,20 @@ namespace HachimiWorld
         public override void _TvPlay()
         {
             ApplyEffectiveVolume();
-            _statusPrefix = $"正在播放 · {GetActivePlayerName()}";
+            if (_state != StateCooldownWait && _state != StateLoading && _state != StateFetchingRandom)
+            {
+                _state = StatePlaying;
+                _statusPrefix = $"正在播放 · {GetActivePlayerName()}";
+            }
             if (turntableController != null) turntableController.SyncVisualPlayState(true);
             UpdateStatusDisplay();
         }
 
         public override void _TvPause()
         {
+            // Ignore pause callbacks caused by the outgoing track ending while a new track is loading/queued.
+            if (IsTransitioningTrack() || tv.IsLoadingMedia) return;
+            _state = StatePaused;
             _statusPrefix = $"已暂停 · {GetActivePlayerName()}";
             if (turntableController != null) turntableController.SyncVisualPlayState(false);
             UpdateStatusDisplay();
@@ -662,7 +784,8 @@ namespace HachimiWorld
 
         public override void _TvStop()
         {
-            if (_hasPendingMedia) return;
+            if (IsTransitioningTrack() || tv.IsLoadingMedia) return;
+            _state = StatePaused;
             _statusPrefix = $"已停止 · {GetActivePlayerName()}";
             if (turntableController != null) turntableController.SyncVisualPlayState(false);
             UpdateStatusDisplay();
@@ -670,76 +793,72 @@ namespace HachimiWorld
 
         public override void _TvMediaEnd()
         {
-            UnityEngine.Debug.Log($"[Hachimi#1641] _TvMediaEnd (IsTVOwner={IsTVOwner}, autoAdvance={autoAdvanceNextTrack})");
-            if (autoAdvanceNextTrack && IsTVOwner && turntableController != null && !_hasPendingMedia)
-            {
-                turntableController.NextTrack();
-            }
+            int currentEpoch = turntableController != null ? turntableController.GetTrackEpoch() : -1;
+            UnityEngine.Debug.Log($"[Hachimi#1641] _TvMediaEnd state={_state} playingEpoch={_playingEpoch} currentEpoch={currentEpoch} loading={tv.IsLoadingMedia} isOwner={IsTVOwner}");
+
+            if (!autoAdvanceNextTrack || !IsTVOwner || turntableController == null) return;
+            // Ironclad race guard: only auto-advance if we are genuinely playing the CURRENT room track!
+            if (_state != StatePlaying || tv.IsLoadingMedia) return;
+            if (currentEpoch != _playingEpoch) return;
+
+            turntableController.NextTrack();
         }
 
         public override void _TvVideoPlayerError()
         {
-            UnityEngine.Debug.LogWarning($"[Hachimi#1641] AUDIO_ERR err={OUT_ERROR} player={GetActivePlayerName()} slot={_lastRequestedSlot}");
+            UnityEngine.Debug.LogWarning($"[Hachimi#1641] AUDIO_ERR err={OUT_ERROR} state={_state} player={GetActivePlayerName()} slot={_lastRequestedSlot}");
 
             if (OUT_ERROR == VideoError.RateLimited)
             {
                 _nextSafeLoadTime = Time.realtimeSinceStartup + 6.5f;
-                _statusPrefix = "触发切歌限流，约 6 秒后自动重试……";
+                if (_state != StateCooldownWait)
+                {
+                    if (IsTVOwner && _loadingUrl != null && !string.IsNullOrEmpty(_loadingUrl.Get()))
+                    {
+                        _queuedEpoch = _loadingEpoch;
+                        _queuedUrl = _loadingUrl;
+                        _queuedTitle = _loadingTitle;
+                        _queuedStatus = _loadingStatus;
+                        _state = StateCooldownWait;
+                        _statusPrefix = "触发切歌限流，约 6 秒后自动重试……";
+                    }
+                    else
+                    {
+                        _state = StateError;
+                        _statusPrefix = "触发切歌限流，请约 6 秒后点击「重试」";
+                    }
+                }
                 UpdateStatusDisplay();
                 return;
             }
 
+            // If the user already queued a newer track, let the cooldown queue dispatch it without reverting to Error.
+            if (_state == StateCooldownWait) return;
+
+            _state = StateError;
             if (OUT_ERROR == VideoError.PlayerError)
             {
                 bool triggeredRefresh = chartManager != null && chartManager.RequestRefreshIfStale(15f);
                 _statusPrefix = triggeredRefresh
-                    ? "曲目列表已更新，正在刷新并重新加载……"
+                    ? "曲目列表已更新，可点击「重试」或切换下一首"
                     : "无法加载音频，可切换下一首或点击「重试」";
-                if (!_hasPendingMedia && turntableController != null) turntableController.SyncVisualPlayState(false);
-                UpdateStatusDisplay();
-
-                float now = Time.realtimeSinceStartup;
-                if (triggeredRefresh && IsTVOwner && !_hasPendingMedia && turntableController != null && !turntableController.IsPlayingCustomUrl() && (now - _lastAutoRecoverTime) > 15f)
-                {
-                    _lastAutoRecoverTime = now;
-                    _recoveryPlaybackEpoch = _playbackEpoch;
-                    _recoveryWasRandom = turntableController.IsPlayingRandomTrack();
-                    _recoveryChannel = turntableController.GetActiveChannel();
-                    _recoveryWallSlot = turntableController.GetActiveSlot();
-                    SendCustomEventDelayedSeconds(nameof(AutoRecoverFromPlayerError), 2.5f);
-                }
-                return;
+            }
+            else if (OUT_ERROR == VideoError.AccessDenied)
+            {
+                _statusPrefix = "无法播放（AccessDenied）：请在设置中开启 Allow Untrusted URLs";
+            }
+            else
+            {
+                _statusPrefix = $"无法播放（{OUT_ERROR}）：可点击「重试」或切换曲目";
             }
 
-            string hint = OUT_ERROR == VideoError.AccessDenied
-                ? "请在设置中开启 Allow Untrusted URLs"
-                : "可点击「重试」或切换曲目";
-            _statusPrefix = $"无法播放（{OUT_ERROR}）：{hint}";
-            if (!_hasPendingMedia && turntableController != null) turntableController.SyncVisualPlayState(false);
+            if (turntableController != null) turntableController.SyncVisualPlayState(false);
             UpdateStatusDisplay();
         }
 
-        public void AutoRecoverFromPlayerError()
-        {
-            if (!hasTV || !IsTVOwner || turntableController == null) return;
-            if (_recoveryPlaybackEpoch != _playbackEpoch || _hasPendingMedia) return;
-            if (tv.IsPlaying || tv.IsLoadingMedia) return;
-            _recoveryPlaybackEpoch = -1;
-            UnityEngine.Debug.Log("[Hachimi#1641] Auto-recovering playback after PlayerError.");
-            if (_recoveryWasRandom && turntableController.IsPlayingRandomTrack())
-            {
-                ResetFullRandomProbe();
-                turntableController.PlayNextRandom();
-            }
-            else if (!_recoveryWasRandom && !turntableController.IsPlayingRandomTrack() &&
-                     chartManager != null && chartManager.GetActiveChannel() == _recoveryChannel &&
-                     _recoveryWallSlot >= 0)
-            {
-                turntableController.SelectSlot(_recoveryWallSlot);
-            }
-        }
-
         #endregion
+
+        #region Status Telemetry & Helpers
 
         private string GetActivePlayerName()
         {
@@ -761,7 +880,7 @@ namespace HachimiWorld
 
             if (progressFillImage != null)
             {
-                float ratio = (dur > 0.1f && tv.IsPlaying) ? Mathf.Clamp01(cur / dur) : (dur > 0.1f && tv.IsPaused ? Mathf.Clamp01(cur / dur) : 0f);
+                float ratio = (dur > 0.1f && (tv.IsPlaying || tv.IsPaused)) ? Mathf.Clamp01(cur / dur) : 0f;
                 progressFillImage.fillAmount = ratio;
             }
 
@@ -770,8 +889,8 @@ namespace HachimiWorld
                 string timeStr = $"{FormatTime(cur)} / {FormatTime(dur)}";
                 float displayVol = _userVolume >= 0f ? _userVolume : tv.volume;
                 string volStr = tv.mute ? "MUTE" : $"{Mathf.RoundToInt(displayVol * 100f)}%";
-                string rgStr = Mathf.Abs(_activeGainDb) > 0.05f
-                    ? (_activeGainDb >= 0f ? $" · RG +{_activeGainDb:F1}dB" : $" · RG {_activeGainDb:F1}dB")
+                string rgStr = Mathf.Abs(_appliedGainDb) > 0.05f
+                    ? (_appliedGainDb >= 0f ? $" · RG +{_appliedGainDb:F1}dB" : $" · RG {_appliedGainDb:F1}dB")
                     : "";
                 if (playbackTelemetryRightText != null)
                 {
@@ -793,10 +912,7 @@ namespace HachimiWorld
 
         private string GetJsonString(DataDictionary dict, string key, string fallback)
         {
-            if (dict.TryGetValue(key, TokenType.String, out DataToken tok))
-            {
-                return tok.String;
-            }
+            if (dict.TryGetValue(key, TokenType.String, out DataToken tok)) return tok.String;
             return fallback;
         }
 
@@ -808,35 +924,17 @@ namespace HachimiWorld
 
         private bool TryGetJsonFloat(DataDictionary dict, string key, out float value)
         {
-            if (dict.TryGetValue(key, TokenType.Double, out DataToken dTok))
-            {
-                value = (float)dTok.Double;
-                return true;
-            }
-            if (dict.TryGetValue(key, TokenType.Float, out DataToken fTok))
-            {
-                value = fTok.Float;
-                return true;
-            }
-            if (dict.TryGetValue(key, TokenType.Int, out DataToken iTok))
-            {
-                value = iTok.Int;
-                return true;
-            }
+            if (dict.TryGetValue(key, TokenType.Double, out DataToken dTok)) { value = (float)dTok.Double; return true; }
+            if (dict.TryGetValue(key, TokenType.Float, out DataToken fTok)) { value = fTok.Float; return true; }
+            if (dict.TryGetValue(key, TokenType.Int, out DataToken iTok)) { value = iTok.Int; return true; }
             value = 0f;
             return false;
         }
 
         private int GetJsonInt(DataDictionary dict, string key, int fallback)
         {
-            if (dict.TryGetValue(key, TokenType.Double, out DataToken tok))
-            {
-                return (int)tok.Double;
-            }
-            if (dict.TryGetValue(key, TokenType.Int, out DataToken intTok))
-            {
-                return intTok.Int;
-            }
+            if (dict.TryGetValue(key, TokenType.Double, out DataToken tok)) return (int)tok.Double;
+            if (dict.TryGetValue(key, TokenType.Int, out DataToken intTok)) return intTok.Int;
             return fallback;
         }
 
@@ -857,5 +955,7 @@ namespace HachimiWorld
             int s = total % 60;
             return (m < 10 ? "0" + m : m.ToString()) + ":" + (s < 10 ? "0" + s : s.ToString());
         }
+
+        #endregion
     }
 }

@@ -401,6 +401,11 @@ namespace HachimiWorld
             return _activeBackendSlot;
         }
 
+        public int GetTrackEpoch()
+        {
+            return _trackEpoch;
+        }
+
         public int GetCurrentTrackDurationFallback()
         {
             if (_playingDurationSecs > 0) return _playingDurationSecs;
@@ -493,7 +498,7 @@ namespace HachimiWorld
 
             if (playerBridge != null)
             {
-                playerBridge.SetActiveTrackGainDb(_playingGainDb);
+                playerBridge.StageTrackGainDb(_playingGainDb);
                 playerBridge.PlayChannelSlot(_activeChannel, _activeBackendSlot, _activeSlot, _playingTitle, _playingArtist);
                 if (_lockedCoverTexture == null)
                 {
@@ -636,7 +641,7 @@ namespace HachimiWorld
 
             if (playerBridge != null)
             {
-                playerBridge.SetActiveTrackGainDb(_playingGainDb);
+                playerBridge.StageTrackGainDb(_playingGainDb);
                 playerBridge.PlayRandomSlot(randomSlot, _playingTitle, _playingArtist);
                 playerBridge.LoadRandomCover(randomSlot);
             }
@@ -691,7 +696,7 @@ namespace HachimiWorld
             if (playerBridge != null)
             {
                 playerBridge.CancelPendingNowPlayingCover();
-                playerBridge.SetActiveTrackGainDb(0f);
+                playerBridge.StageTrackGainDb(0f);
             }
         }
 
@@ -707,16 +712,16 @@ namespace HachimiWorld
             RefreshVisuals();
             if (_isCustomUrl)
             {
-                playerBridge.ForceReloadTvMedia();
+                playerBridge.ReloadCurrent();
             }
             else if (_isRandomTrack && _randomSlot >= 0)
             {
-                playerBridge.SetActiveTrackGainDb(_playingGainDb);
+                playerBridge.StageTrackGainDb(_playingGainDb);
                 playerBridge.PlayRandomSlot(_randomSlot, _playingTitle, _playingArtist);
             }
             else
             {
-                playerBridge.SetActiveTrackGainDb(_playingGainDb);
+                playerBridge.StageTrackGainDb(_playingGainDb);
                 playerBridge.PlayChannelSlot(_activeChannel, _activeBackendSlot, _activeSlot, _playingTitle, _playingArtist);
             }
         }
@@ -756,11 +761,6 @@ namespace HachimiWorld
             }
         }
 
-        public void ApplyRandomCoverTexture(Texture2D tex)
-        {
-            ApplyLockedCoverTexture(tex);
-        }
-
         /// <summary>
         /// Called by ChartManager when a wall cover finishes loading. Updates Now Playing ONLY if
         /// the currently playing track matches the exact (channelIdx, backendSlot) — zero cross-channel pollution!
@@ -785,7 +785,7 @@ namespace HachimiWorld
                 if (Mathf.Abs(gainDb - _playingGainDb) > 0.05f)
                 {
                     _playingGainDb = Mathf.Clamp(gainDb, -18f, 6f);
-                    if (playerBridge != null) playerBridge.SetActiveTrackGainDb(_playingGainDb);
+                    if (playerBridge != null) playerBridge.UpdateHydratedGainDb(_playingGainDb, _trackEpoch);
                 }
                 if (string.IsNullOrEmpty(_playingDisplayId))
                 {
@@ -847,21 +847,6 @@ namespace HachimiWorld
             RefreshVisuals();
         }
 
-        /// <summary>
-        /// Reconciles local Now Playing display with the actual fixed-slot URL ProTV is playing
-        /// (prevents metadata mismatch after late-join or rapid switches).
-        /// </summary>
-        public void SyncVisualWallSlot(int slot)
-        {
-            if (vinylCatalog == null || slot < 0 || slot >= vinylCatalog.Length) return;
-            if (!_isRandomTrack && _activeSlot == slot) return;
-            _isRandomTrack = false;
-            _isCustomUrl = false;
-            _randomSlot = -1;
-            _activeSlot = slot;
-            RefreshVisuals();
-        }
-
         public override void OnDeserialization()
         {
             if (_trackEpoch != _lastLoadedTrackEpoch)
@@ -869,7 +854,7 @@ namespace HachimiWorld
                 _lastLoadedTrackEpoch = _trackEpoch;
                 if (playerBridge != null)
                 {
-                    playerBridge.CancelPendingMediaFromRemote();
+                    playerBridge.OnRemoteTrackChanged(_trackEpoch, _playingGainDb);
                 }
                 if (_isCustomUrl)
                 {
@@ -911,9 +896,9 @@ namespace HachimiWorld
                     TriggerVinylDropAnimation();
                 }
             }
-            if (playerBridge != null)
+            else if (playerBridge != null)
             {
-                playerBridge.SetActiveTrackGainDb(_playingGainDb);
+                playerBridge.UpdateHydratedGainDb(_playingGainDb, _trackEpoch);
             }
             RefreshVisuals();
         }

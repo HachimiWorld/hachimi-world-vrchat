@@ -306,6 +306,36 @@ namespace HachimiWorld.Editor
                     WriteResult("SUCCESS: Audit only done!");
                     return;
                 }
+                if (mode == "compile_udon_only")
+                {
+                    UdonSharpEditorUtility.ResetAssemblyCaches();
+                    UdonSharp.Compiler.UdonSharpCompilerV1.CompileSync();
+                    AssetDatabase.SaveAssets();
+                    var guids = AssetDatabase.FindAssets("t:UdonSharpProgramAsset", new[] { "Assets/_HachimiWorld/Scripts" });
+                    int errCount = 0;
+                    foreach (string g in guids)
+                    {
+                        var pa = AssetDatabase.LoadAssetAtPath<UdonSharpProgramAsset>(AssetDatabase.GUIDToAssetPath(g));
+                        if (pa != null)
+                        {
+                            string asmErr = new SerializedObject(pa).FindProperty("assemblyError")?.stringValue;
+                            if (!string.IsNullOrEmpty(asmErr))
+                            {
+                                errCount++;
+                                Debug.LogError($"[HachimiWorld] UdonSharp assemblyError in {pa.name}: {asmErr}");
+                            }
+                        }
+                    }
+                    if (errCount > 0)
+                    {
+                        WriteResult($"FAILED: UdonSharp compile finished with {errCount} assembly error(s).");
+                    }
+                    else
+                    {
+                        WriteResult($"SUCCESS: UdonSharp CompileSync finished cleanly ({guids.Length} scripts, 0 errors)!");
+                    }
+                    return;
+                }
                 if (mode == "rewrite_urls")
                 {
                     EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
