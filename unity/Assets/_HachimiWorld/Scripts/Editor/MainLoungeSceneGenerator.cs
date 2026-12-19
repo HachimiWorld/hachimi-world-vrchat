@@ -8138,6 +8138,176 @@ namespace HachimiWorld.Editor
             so.FindProperty("gearClickAudio").objectReferenceValue = gearSrc;
             so.ApplyModifiedPropertiesWithoutUndo();
             UdonSharpEditorUtility.CopyProxyToUdon(ctrl);
+
+            BuildAndWireTelescopeViewfinder(ctrl);
+        }
+
+        private static void BuildAndWireTelescopeViewfinder(HachimiTelescope ctrl)
+        {
+            if (ctrl == null) return;
+
+            string[] texPaths =
+            {
+                "Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_01_Blue.jpg",
+                "Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_02_Honey.jpg",
+                "Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_03_Cat.jpg"
+            };
+
+            var loadedTex = new List<Texture2D>();
+            foreach (string tp in texPaths)
+            {
+                TextureImporter ti = AssetImporter.GetAtPath(tp) as TextureImporter;
+                if (ti != null)
+                {
+                    ti.textureType = TextureImporterType.Default;
+                    ti.sRGBTexture = true;
+                    ti.wrapMode = TextureWrapMode.Clamp;
+                    ti.filterMode = FilterMode.Trilinear;
+                    ti.mipmapEnabled = false;
+                    ti.maxTextureSize = 1024;
+                    ti.textureCompression = TextureImporterCompression.Compressed;
+                    ti.crunchedCompression = true;
+                    ti.compressionQuality = 80;
+                    var androidSettings = ti.GetPlatformTextureSettings("Android");
+                    androidSettings.overridden = true;
+                    androidSettings.maxTextureSize = 1024;
+                    androidSettings.format = TextureImporterFormat.ASTC_6x6;
+                    ti.SetPlatformTextureSettings(androidSettings);
+                    ti.SaveAndReimport();
+                }
+                Texture2D t2 = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
+                if (t2 != null) loadedTex.Add(t2);
+            }
+
+            Material matView = CreateCustomShaderMat("Mat_Telescope_Viewfinder", "HachimiWorld/TelescopeViewfinder");
+            if (loadedTex.Count > 0) matView.SetTexture("_MainTex", loadedTex[0]);
+            matView.SetFloat("_Opacity", 1.0f);
+            matView.SetFloat("_Zoom", 1.02f);
+            matView.SetFloat("_Tilt", 0.0f);
+            matView.SetFloat("_PanX", 0.0f);
+            matView.SetFloat("_PanY", 0.0f);
+            matView.SetFloat("_Aspect", 1.5f);
+            matView.SetFloat("_LensRadius", 0.112f);
+            matView.SetFloat("_RimWidth", 0.0075f);
+            matView.SetFloat("_Fisheye", 0.24f);
+            EditorUtility.SetDirty(matView);
+
+            GameObject oldRig = GameObject.Find("Telescope_ViewfinderRig");
+            if (oldRig != null) UnityEngine.Object.DestroyImmediate(oldRig);
+
+            GameObject sysRoot = GameObject.Find("06_VRChat_Systems");
+            GameObject rig = new GameObject("Telescope_ViewfinderRig");
+            if (sysRoot != null) rig.transform.SetParent(sysRoot.transform, false);
+            rig.transform.position = new Vector3(0f, 10f, 0f);
+            rig.transform.rotation = Quaternion.identity;
+
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "Telescope_ViewfinderQuad";
+            quad.transform.SetParent(rig.transform, false);
+            quad.transform.localPosition = Vector3.zero;
+            quad.transform.localRotation = Quaternion.identity;
+            // Wide 2.4m x 1.6m (aspect 1.5) quad at 0.36m from eyes fills both Desktop 16:9 and wide-FOV VR headsets!
+            quad.transform.localScale = new Vector3(2.4f, 1.6f, 1f);
+            UnityEngine.Object.DestroyImmediate(quad.GetComponent<Collider>());
+            GameObjectUtility.SetStaticEditorFlags(quad, 0);
+
+            MeshRenderer mr = quad.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = matView;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+
+            rig.SetActive(false);
+
+            SerializedObject so = new SerializedObject(ctrl);
+            so.FindProperty("viewfinderRoot").objectReferenceValue = rig;
+            so.FindProperty("viewfinderRenderer").objectReferenceValue = mr;
+            so.FindProperty("exitDistance").floatValue = 1.75f;
+            so.FindProperty("eyeDistance").floatValue = 0.36f;
+            SerializedProperty arr = so.FindProperty("peekTextures");
+            arr.arraySize = loadedTex.Count;
+            for (int i = 0; i < loadedTex.Count; i++)
+                arr.GetArrayElementAtIndex(i).objectReferenceValue = loadedTex[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+            UdonSharpEditorUtility.CopyProxyToUdon(ctrl);
+            EditorUtility.SetDirty(ctrl);
+        }
+
+        public static void ApplyTelescopePeekUpgradeBatch()
+        {
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            EnsureAllUdonSharpProgramAssets();
+
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            HachimiTelescope ctrl = Object.FindObjectOfType<HachimiTelescope>(true);
+            if (ctrl == null)
+            {
+                Debug.LogError("[TelescopePeek] HachimiTelescope not found in MainLounge.unity!");
+                return;
+            }
+
+            BuildAndWireTelescopeViewfinder(ctrl);
+
+            // Render live Unity preview screenshots of all 3 telescope eyepiece views!
+            GameObject rig = GameObject.Find("Telescope_ViewfinderRig");
+            if (rig == null)
+            {
+                foreach (GameObject go in Resources.FindObjectsOfTypeAll<GameObject>())
+                {
+                    if (go.scene.IsValid() && go.name == "Telescope_ViewfinderRig") { rig = go; break; }
+                }
+            }
+            string outDir = Path.Combine(Path.GetTempPath(), "HachimiWorld_TelescopePreview");
+            Directory.CreateDirectory(outDir);
+            if (rig != null)
+            {
+                rig.SetActive(true);
+                rig.transform.position = new Vector3(0f, 8.0f, 0.36f);
+                rig.transform.rotation = Quaternion.identity;
+                MeshRenderer mr = rig.GetComponentInChildren<MeshRenderer>(true);
+                string[] previewTex =
+                {
+                    "Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_01_Blue.jpg",
+                    "Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_02_Honey.jpg",
+                    "Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_03_Cat.jpg"
+                };
+                for (int i = 0; i < previewTex.Length; i++)
+                {
+                    Texture2D t = AssetDatabase.LoadAssetAtPath<Texture2D>(previewTex[i]);
+                    if (t != null && mr != null)
+                    {
+                        mr.sharedMaterial.SetTexture("_MainTex", t);
+                        mr.sharedMaterial.SetFloat("_Opacity", 1f);
+                        mr.sharedMaterial.SetFloat("_Zoom", 1.03f);
+                        mr.sharedMaterial.SetFloat("_Tilt", i == 0 ? 0.04f : (i == 1 ? -0.03f : 0.02f));
+                    }
+                    CaptureReviewShot(Path.Combine(outDir, $"telescope_view_{i + 1:00}.png"),
+                        new Vector3(0f, 8.0f, 0f), new Vector3(0f, 8.0f, 1.0f), 60f);
+                }
+                // Reset default texture to #1 and deactivate rig at spawn!
+                Texture2D t0 = AssetDatabase.LoadAssetAtPath<Texture2D>(previewTex[0]);
+                if (t0 != null && mr != null)
+                {
+                    mr.sharedMaterial.SetTexture("_MainTex", t0);
+                    mr.sharedMaterial.SetFloat("_Tilt", 0f);
+                }
+                rig.transform.position = new Vector3(0f, 10f, 0f);
+                rig.SetActive(false);
+            }
+
+            PipelineManager pm = Object.FindObjectOfType<PipelineManager>();
+            if (pm != null && !string.IsNullOrEmpty(pm.blueprintId))
+            {
+                pm.blueprintId = "";
+                EditorUtility.SetDirty(pm);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(pm);
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+
+            var gate = SceneGeometryAuditor.RunFullSceneAudit(true);
+            Debug.Log($"[TelescopePeek] DONE: HARD_GATE_STATUS={(gate.Passed ? "PASS" : "BLOCKED")} | Previews -> {outDir}");
         }
 
         private static void SetupBarServiceBell(Transform decorParent, Dictionary<string, Material> mats)
