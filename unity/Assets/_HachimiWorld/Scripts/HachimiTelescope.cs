@@ -22,6 +22,7 @@ namespace HachimiWorld
         [Header("Head-Tracked Eyepiece Viewfinder (Local-Only)")]
         [SerializeField] private GameObject viewfinderRoot;
         [SerializeField] private Renderer viewfinderRenderer;
+        [SerializeField] private Renderer creditBadgeRenderer;
         [SerializeField] private Texture2D[] peekTextures;
         [SerializeField] private float exitDistance = 1.75f;
         [SerializeField] private float eyeDistance = 0.36f;
@@ -147,6 +148,13 @@ namespace HachimiWorld
             _mpb.SetFloat(_panXId, panX);
             _mpb.SetFloat(_panYId, panY);
             viewfinderRenderer.SetPropertyBlock(_mpb);
+
+            if (creditBadgeRenderer != null)
+            {
+                creditBadgeRenderer.GetPropertyBlock(_mpb);
+                _mpb.SetFloat(_opacityId, _opacity);
+                creditBadgeRenderer.SetPropertyBlock(_mpb);
+            }
         }
 
         public override void Interact()

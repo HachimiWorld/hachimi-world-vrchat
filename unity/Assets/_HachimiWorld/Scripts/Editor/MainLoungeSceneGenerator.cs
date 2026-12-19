@@ -8218,11 +8218,46 @@ namespace HachimiWorld.Editor
             mr.shadowCastingMode = ShadowCastingMode.Off;
             mr.receiveShadows = false;
 
+            // Subtle museum-style artist credit badge in lower-right black margin (插画 · W溶于水W)
+            string badgePath = "Assets/_HachimiWorld/Textures/Telescope/TelescopeCredit_Artist.png";
+            TextureImporter bti = AssetImporter.GetAtPath(badgePath) as TextureImporter;
+            if (bti != null)
+            {
+                bti.textureType = TextureImporterType.Default;
+                bti.sRGBTexture = true;
+                bti.alphaIsTransparency = true;
+                bti.wrapMode = TextureWrapMode.Clamp;
+                bti.filterMode = FilterMode.Bilinear;
+                bti.mipmapEnabled = false;
+                bti.maxTextureSize = 512;
+                bti.textureCompression = TextureImporterCompression.Uncompressed;
+                bti.SaveAndReimport();
+            }
+            Material matBadge = CreateCustomShaderMat("Mat_Telescope_CreditBadge", "HachimiWorld/TelescopeOverlayBadge");
+            Texture2D badgeTex = AssetDatabase.LoadAssetAtPath<Texture2D>(badgePath);
+            if (badgeTex != null) matBadge.SetTexture("_MainTex", badgeTex);
+            matBadge.SetFloat("_Opacity", 1.0f);
+            EditorUtility.SetDirty(matBadge);
+
+            GameObject badgeQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            badgeQuad.name = "Telescope_CreditBadgeQuad";
+            badgeQuad.transform.SetParent(rig.transform, false);
+            badgeQuad.transform.localPosition = new Vector3(0.265f, -0.172f, -0.002f);
+            badgeQuad.transform.localRotation = Quaternion.identity;
+            badgeQuad.transform.localScale = new Vector3(0.155f, 0.029f, 1f);
+            UnityEngine.Object.DestroyImmediate(badgeQuad.GetComponent<Collider>());
+            GameObjectUtility.SetStaticEditorFlags(badgeQuad, 0);
+            MeshRenderer badgeMr = badgeQuad.GetComponent<MeshRenderer>();
+            badgeMr.sharedMaterial = matBadge;
+            badgeMr.shadowCastingMode = ShadowCastingMode.Off;
+            badgeMr.receiveShadows = false;
+
             rig.SetActive(false);
 
             SerializedObject so = new SerializedObject(ctrl);
             so.FindProperty("viewfinderRoot").objectReferenceValue = rig;
             so.FindProperty("viewfinderRenderer").objectReferenceValue = mr;
+            so.FindProperty("creditBadgeRenderer").objectReferenceValue = badgeMr;
             so.FindProperty("exitDistance").floatValue = 1.75f;
             so.FindProperty("eyeDistance").floatValue = 0.36f;
             SerializedProperty arr = so.FindProperty("peekTextures");

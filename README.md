@@ -60,4 +60,4 @@ private const string COVER_BASE = "https://storage.hachimi.world";
 - **源代码、UdonSharp 脚本、Shader 与文档**（`unity/Assets/_HachimiWorld/Scripts/`、`Shaders/`、`docs/` 等）：基于 **[GNU Affero General Public License v3.0 (AGPL-3.0)](./LICENSE)** 开源。
 - **原创 3D 模型、场景布局、贴图、材质与原创音频**（`unity/Assets/_HachimiWorld/Scenes/`、`Models/Hero/`、`Textures/`、`Audio/` 等）：基于 **[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)](./LICENSE-ASSETS)** 许可——欢迎学习、非商业改造与署名共享，禁止任何形式的商业转卖。
 - **品牌标识除外**：**基米天堂 / Hachimi World** 名称、3D 品牌标识、官方宣传海报与世界封面图保留所有权利（All Rights Reserved），请勿用于冒充官方地图或商业用途。
-- **第三方免费资产**：Poly Haven（CC0 1.0）、霞鹜文楷 Lite（SIL OFL 1.1）及 VPM 依赖包遵循其原协议，详见 [`THIRD_PARTY_LICENSES.md`](./THIRD_PARTY_LICENSES.md)。
+- **第三方免费资产与社区共创署名**：Poly Haven（CC0 1.0）、霞鹜文楷 Lite（SIL OFL 1.1）、2F 望远镜彩蛋插画（**@W溶于水W**）及 VPM 依赖包详见 [`THIRD_PARTY_LICENSES.md`](./THIRD_PARTY_LICENSES.md)。

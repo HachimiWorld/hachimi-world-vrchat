@@ -15,6 +15,11 @@ This project includes or depends on the following third-party open-source assets
 - **Location**: `unity/Assets/_HachimiWorld/Fonts/LXGWWenKaiLite-Medium.ttf`
 - **License**: [SIL Open Font License 1.1 (OFL-1.1)](https://openfontlicense.org/)
 
+### 3. Community Contributed Artwork (2F Telescope Easter Egg)
+- **Author / Illustrator**: **@W溶于水W**
+- **Location**: `unity/Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_CommunityTeio.jpg`
+- **Usage**: Included with author attribution for the 2F loft brass telescope Easter egg in Hachimi Vinyl Lounge.
+
 ---
 
 ## Restored via VRChat Creator Companion (VPM) — Not Redistributed Here
