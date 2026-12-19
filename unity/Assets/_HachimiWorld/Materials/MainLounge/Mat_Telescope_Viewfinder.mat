@@ -30,7 +30,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Aspect: 1.5
-    - _Fisheye: 0.14
+    - _Fisheye: 0.58
     - _LensRadius: 0.112
     - _Opacity: 1
     - _PanX: 0

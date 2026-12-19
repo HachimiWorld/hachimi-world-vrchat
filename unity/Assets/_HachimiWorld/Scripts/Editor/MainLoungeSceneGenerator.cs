@@ -8187,7 +8187,7 @@ namespace HachimiWorld.Editor
             matView.SetFloat("_Aspect", 1.5f);
             matView.SetFloat("_LensRadius", 0.112f);
             matView.SetFloat("_RimWidth", 0.0075f);
-            matView.SetFloat("_Fisheye", 0.14f);
+            matView.SetFloat("_Fisheye", 0.58f);
             EditorUtility.SetDirty(matView);
 
             GameObject oldRig = GameObject.Find("Telescope_ViewfinderRig");

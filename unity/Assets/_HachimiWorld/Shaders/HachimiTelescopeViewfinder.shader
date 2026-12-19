@@ -11,7 +11,7 @@ Shader "HachimiWorld/TelescopeViewfinder"
         _Aspect ("Quad Aspect (W/H)", Float) = 1.5
         _LensRadius ("Eyepiece Radius", Range(0.05, 0.48)) = 0.112
         _RimWidth ("Brass Rim Width", Range(0.002, 0.04)) = 0.0075
-        _Fisheye ("Extra Optical Bulge", Range(0.0, 0.45)) = 0.14
+        _Fisheye ("Wide-Angle Fisheye Strength", Range(0.0, 1.0)) = 0.58
     }
     SubShader
     {
@@ -84,18 +84,20 @@ Shader "HachimiWorld/TelescopeViewfinder"
                 float2 lp = p / max(innerR, 0.001); // normalized [-1..1] inside circle
                 float rNorm = length(lp);
 
-                // Gentle barrel fisheye bulge near lens rim
-                float bulge = 1.0 + _Fisheye * (rNorm * rNorm);
-                float2 warped = lp / max(bulge * _Zoom, 0.25);
+                // True dramatic wide-angle peephole fisheye:
+                // Magnifies & bulges center (eyes/nose) while curving full ears, bow & background into the circular rim!
+                float r2 = rNorm * rNorm;
+                float rScale = lerp(1.0, (1.0 - _Fisheye * 0.62) + (_Fisheye * 0.80) * r2, 1.0);
+                float2 warped = (lp * rScale) / max(_Zoom, 0.25);
 
                 // Rotate by subtle curious head tilt
                 float s = sin(_Tilt);
                 float c = cos(_Tilt);
                 float2 rotP = float2(warped.x * c - warped.y * s, warped.x * s + warped.y * c);
-                float2 sampleUv = rotP * 0.48 + 0.5 + float2(_PanX, _PanY);
+                float2 sampleUv = rotP * 0.495 + 0.5 + float2(_PanX, _PanY);
 
-                // Subtle optical chromatic aberration near glass edge for authentic telescope feel
-                float ca = 0.0035 * rNorm * rNorm;
+                // Optical chromatic aberration near glass rim for authentic wide-angle peephole feel
+                float ca = 0.0055 * r2 * rNorm;
                 float2 dir = (rNorm > 0.001) ? (lp / rNorm) : float2(0, 0);
                 fixed rCh = tex2D(_MainTex, saturate(sampleUv + dir * ca)).r;
                 fixed gCh = tex2D(_MainTex, saturate(sampleUv)).g;
