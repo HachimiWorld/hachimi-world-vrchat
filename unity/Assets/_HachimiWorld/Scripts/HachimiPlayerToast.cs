@@ -37,9 +37,9 @@ namespace HachimiWorld
         [SerializeField] private float holdSeconds = 3.20f;
         [SerializeField] private float fadeOutSeconds = 0.36f;
         [SerializeField] private float desktopDistance = 0.72f;
-        [SerializeField] private float desktopOffsetY = 0.305f;
+        [SerializeField] private float desktopOffsetY = 0.335f;
         [SerializeField] private float vrDistance = 0.84f;
-        [SerializeField] private float vrOffsetY = 0.275f;
+        [SerializeField] private float vrOffsetY = 0.285f;
         [SerializeField] private float startupQuietSeconds = 3.2f;
         [SerializeField] private float welcomeDelaySeconds = 1.6f;
 
@@ -60,12 +60,12 @@ namespace HachimiWorld
         private int _qTail = 0;
         private int _qCount = 0;
 
-        // Locked Hachimi Vinyl Lounge palette
-        private readonly Color _joinAccentColor  = new Color(1.000f, 0.439f, 0.133f, 1.0f); // #FF7022 Hachimi Orange
-        private readonly Color _leaveAccentColor = new Color(0.580f, 0.765f, 0.243f, 1.0f); // #94C33E Fresh Green
-        private readonly Color _joinMainColor    = new Color(0.965f, 0.941f, 0.902f, 1.0f); // #F6F0E6 Warm Cream
-        private readonly Color _leaveMainColor   = new Color(0.898f, 0.871f, 0.824f, 1.0f); // #E5DDD2 Soft Cream
-        private readonly Color _subTextColor     = new Color(0.757f, 0.714f, 0.651f, 1.0f); // #C1B6A6 Warm Muted
+        // Locked Hachimi Vinyl Lounge palette (Style B: Minimal Floating Subtitle)
+        private readonly Color _joinAccentColor  = new Color(1.000f, 0.494f, 0.196f, 1.0f); // #FF7E32 Warm Orange Diamond
+        private readonly Color _leaveAccentColor = new Color(0.580f, 0.765f, 0.243f, 1.0f); // #94C33E Fresh Green Diamond
+        private readonly Color _joinMainColor    = new Color(0.988f, 0.965f, 0.925f, 1.0f); // #FCF6EC Crisp Warm Cream
+        private readonly Color _leaveMainColor   = new Color(0.910f, 0.882f, 0.835f, 1.0f); // #E8E1D5 Soft Warm Cream
+        private readonly Color _subTextColor     = new Color(0.855f, 0.800f, 0.729f, 0.92f); // #DACCB9 Warm Champagne Muted
 
         private void Start()
         {
@@ -96,7 +96,7 @@ namespace HachimiWorld
                 ? TruncateVisualWidth(_localPlayer.displayName, 18)
                 : "访客";
             int count = Mathf.Max(1, VRCPlayerApi.GetPlayerCount());
-            EnqueueToast($"{name} 推门进店了", $"欢迎光临基米黑胶唱片行 · 当前在店 {count} 人", true);
+            EnqueueToast($"{name} 加入了房间", $"当前在线 {count} 人", true);
         }
 
         public override void OnPlayerJoined(VRCPlayerApi player)
@@ -108,7 +108,7 @@ namespace HachimiWorld
                 ? TruncateVisualWidth(player.displayName, 18)
                 : "新访客";
             int count = Mathf.Max(1, VRCPlayerApi.GetPlayerCount());
-            EnqueueToast($"{name} 推门进店了", $"欢迎光临基米黑胶唱片行 · 当前在店 {count} 人", true);
+            EnqueueToast($"{name} 加入了房间", $"当前在线 {count} 人", true);
         }
 
         public override void OnPlayerLeft(VRCPlayerApi player)
@@ -122,7 +122,7 @@ namespace HachimiWorld
                 : "一位访客";
             // During OnPlayerLeft, GetPlayerCount() may still include the leaving player on the same frame.
             int remain = Mathf.Max(1, VRCPlayerApi.GetPlayerCount() - 1);
-            EnqueueToast($"{name} 离开了唱片行", $"欢迎下次再来 · 当前在店 {remain} 人", false);
+            EnqueueToast($"{name} 离开了房间", $"当前在线 {remain} 人", false);
         }
 
         public void EnqueueToast(string mainLine, string subLine, bool isJoin)
@@ -172,7 +172,7 @@ namespace HachimiWorld
 
             if (mainLineText != null) mainLineText.text = mainLine;
             if (subLineText != null) subLineText.text = subLine;
-            if (iconGlyphText != null) iconGlyphText.text = isJoin ? "♪" : "·";
+            if (iconGlyphText != null) iconGlyphText.text = "";
 
             if (hudRoot != null && !hudRoot.activeSelf)
             {
@@ -276,7 +276,7 @@ namespace HachimiWorld
             }
             if (subLineText != null)
             {
-                subLineText.color = new Color(_subTextColor.r, _subTextColor.g, _subTextColor.b, alpha);
+                subLineText.color = new Color(_subTextColor.r, _subTextColor.g, _subTextColor.b, _subTextColor.a * alpha);
             }
         }
 

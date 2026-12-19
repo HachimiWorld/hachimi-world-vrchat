@@ -9963,21 +9963,25 @@ namespace HachimiWorld.Editor
             Transform existingRig = systemsRoot.Find("PlayerToast_HudRig");
             if (existingRig != null) UnityEngine.Object.DestroyImmediate(existingRig.gameObject);
 
-            // Configure crisp Sprite importer for ToastCard_Pill.png
-            string pillPath = "Assets/_HachimiWorld/Textures/UI/ToastCard_Pill.png";
-            TextureImporter ti = AssetImporter.GetAtPath(pillPath) as TextureImporter;
-            if (ti != null)
+            // Configure crisp Sprite importers for Style B feathered backdrop + 4-point sparkle diamond
+            string backdropPath = "Assets/_HachimiWorld/Textures/UI/ToastBackdrop_MinimalB.png";
+            string diamondPath = "Assets/_HachimiWorld/Textures/UI/ToastDiamond_Glyph.png";
+            foreach (string texPath in new[] { backdropPath, diamondPath })
             {
-                ti.textureType = TextureImporterType.Sprite;
-                ti.spriteImportMode = SpriteImportMode.Single;
-                ti.sRGBTexture = true;
-                ti.alphaIsTransparency = true;
-                ti.wrapMode = TextureWrapMode.Clamp;
-                ti.filterMode = FilterMode.Bilinear;
-                ti.mipmapEnabled = false;
-                ti.maxTextureSize = 1024;
-                ti.textureCompression = TextureImporterCompression.Uncompressed;
-                ti.SaveAndReimport();
+                TextureImporter ti = AssetImporter.GetAtPath(texPath) as TextureImporter;
+                if (ti != null)
+                {
+                    ti.textureType = TextureImporterType.Sprite;
+                    ti.spriteImportMode = SpriteImportMode.Single;
+                    ti.sRGBTexture = true;
+                    ti.alphaIsTransparency = true;
+                    ti.wrapMode = TextureWrapMode.Clamp;
+                    ti.filterMode = FilterMode.Bilinear;
+                    ti.mipmapEnabled = false;
+                    ti.maxTextureSize = 1024;
+                    ti.textureCompression = TextureImporterCompression.Uncompressed;
+                    ti.SaveAndReimport();
+                }
             }
 
             // Configure low-latency mono PCM importer for Sfx_PlayerToast_Ding.wav (24 KB)
@@ -9994,7 +9998,8 @@ namespace HachimiWorld.Editor
                 ai.SaveAndReimport();
             }
 
-            Sprite pillSprite = AssetDatabase.LoadAssetAtPath<Sprite>(pillPath);
+            Sprite backdropSprite = AssetDatabase.LoadAssetAtPath<Sprite>(backdropPath);
+            Sprite diamondSprite = AssetDatabase.LoadAssetAtPath<Sprite>(diamondPath);
             AudioClip dingClip = AssetDatabase.LoadAssetAtPath<AudioClip>(dingPath);
             Font chineseFont = AssetDatabase.LoadAssetAtPath<Font>("Assets/_HachimiWorld/Fonts/LXGWWenKaiLite-Medium.ttf");
             if (chineseFont == null) chineseFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -10020,7 +10025,7 @@ namespace HachimiWorld.Editor
             chimeSrc.volume = 1.0f;
             chimeSrc.clip = dingClip;
 
-            // 2. Head-tracked World-Space HUD Canvas rig (inactive at rest, zero scene geometry impact)
+            // 2. Style B: Borderless Minimal Floating Subtitle HUD Rig (inactive at rest)
             GameObject hudRig = new GameObject("PlayerToast_HudRig");
             hudRig.transform.SetParent(systemsRoot, false);
             hudRig.transform.position = new Vector3(0f, 10f, 0f);
@@ -10031,16 +10036,16 @@ namespace HachimiWorld.Editor
             Canvas canvas = canvasObj.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             RectTransform cRt = canvasObj.GetComponent<RectTransform>();
-            cRt.sizeDelta = new Vector2(480f, 80f);
+            cRt.sizeDelta = new Vector2(460f, 76f);
             cRt.localPosition = Vector3.zero;
             cRt.localRotation = Quaternion.identity;
             cRt.localScale = new Vector3(0.00068f, 0.00068f, 0.00068f);
 
-            // Card background rounded pill
+            // Borderless feathered warm mist + fading champagne hairline divider
             GameObject bgObj = new GameObject("Toast_CardBg");
             bgObj.transform.SetParent(canvasObj.transform, false);
             Image bgImg = bgObj.AddComponent<Image>();
-            bgImg.sprite = pillSprite;
+            bgImg.sprite = backdropSprite;
             bgImg.type = Image.Type.Simple;
             bgImg.material = matToastCard;
             bgImg.color = Color.white;
@@ -10051,78 +10056,75 @@ namespace HachimiWorld.Editor
             bgRt.offsetMin = Vector2.zero;
             bgRt.offsetMax = Vector2.zero;
 
-            // Left glowing status accent bar
-            GameObject barObj = new GameObject("Toast_AccentBar");
-            barObj.transform.SetParent(canvasObj.transform, false);
+            // Centered horizontal row: [4-point diamond] + [Main subtitle line]
+            GameObject rowObj = new GameObject("Toast_MainRow");
+            rowObj.transform.SetParent(canvasObj.transform, false);
+            RectTransform rowRt = rowObj.AddComponent<RectTransform>();
+            rowRt.anchorMin = new Vector2(0.5f, 0.5f);
+            rowRt.anchorMax = new Vector2(0.5f, 0.5f);
+            rowRt.anchoredPosition = new Vector2(0f, 13f);
+            rowRt.sizeDelta = new Vector2(440f, 30f);
+            HorizontalLayoutGroup hlg = rowObj.AddComponent<HorizontalLayoutGroup>();
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.spacing = 9f;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = false;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+
+            // 4-point sparkle diamond (warm orange on join, fresh green on leave)
+            GameObject barObj = new GameObject("Toast_DiamondIcon");
+            barObj.transform.SetParent(rowObj.transform, false);
             Image barImg = barObj.AddComponent<Image>();
+            barImg.sprite = diamondSprite;
+            barImg.type = Image.Type.Simple;
             barImg.material = matToastCard;
-            barImg.color = new Color(1.0f, 0.439f, 0.133f, 1.0f);
+            barImg.color = new Color(1.0f, 0.494f, 0.196f, 1.0f);
             barImg.raycastTarget = false;
             RectTransform barRt = barObj.GetComponent<RectTransform>();
-            barRt.anchorMin = new Vector2(0.5f, 0.5f);
-            barRt.anchorMax = new Vector2(0.5f, 0.5f);
-            barRt.anchoredPosition = new Vector2(-214f, 0f);
-            barRt.sizeDelta = new Vector2(5f, 38f);
+            barRt.sizeDelta = new Vector2(13f, 13f);
+            LayoutElement barLe = barObj.AddComponent<LayoutElement>();
+            barLe.minWidth = 13f;
+            barLe.preferredWidth = 13f;
+            barLe.minHeight = 13f;
+            barLe.preferredHeight = 13f;
 
-            // Left musical / dot glyph
-            GameObject iconObj = new GameObject("Toast_IconGlyph");
-            iconObj.transform.SetParent(canvasObj.transform, false);
-            Text iconTxt = iconObj.AddComponent<Text>();
-            iconTxt.font = chineseFont;
-            iconTxt.fontSize = 24;
-            iconTxt.fontStyle = FontStyle.Bold;
-            iconTxt.alignment = TextAnchor.MiddleCenter;
-            iconTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
-            iconTxt.verticalOverflow = VerticalWrapMode.Overflow;
-            iconTxt.material = matToastText;
-            iconTxt.color = new Color(1.0f, 0.439f, 0.133f, 1.0f);
-            iconTxt.text = "♪";
-            iconTxt.raycastTarget = false;
-            RectTransform iconRt = iconObj.GetComponent<RectTransform>();
-            iconRt.anchorMin = new Vector2(0.5f, 0.5f);
-            iconRt.anchorMax = new Vector2(0.5f, 0.5f);
-            iconRt.anchoredPosition = new Vector2(-188f, 0f);
-            iconRt.sizeDelta = new Vector2(32f, 40f);
-
-            // Main broadcast line
+            // Main broadcast line (auto-width inside centered row)
             GameObject mainObj = new GameObject("Toast_MainLine");
-            mainObj.transform.SetParent(canvasObj.transform, false);
+            mainObj.transform.SetParent(rowObj.transform, false);
             Text mainTxt = mainObj.AddComponent<Text>();
             mainTxt.font = chineseFont;
             mainTxt.fontSize = 20;
-            mainTxt.fontStyle = FontStyle.Bold;
-            mainTxt.alignment = TextAnchor.MiddleLeft;
+            mainTxt.fontStyle = FontStyle.Normal;
+            mainTxt.alignment = TextAnchor.MiddleCenter;
             mainTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
             mainTxt.verticalOverflow = VerticalWrapMode.Overflow;
             mainTxt.material = matToastText;
-            mainTxt.color = new Color(0.965f, 0.941f, 0.902f, 1.0f);
-            mainTxt.text = "访客 推门进店了";
+            mainTxt.color = new Color(0.988f, 0.965f, 0.925f, 1.0f);
+            mainTxt.text = "呀扣Yaco 加入了房间";
             mainTxt.raycastTarget = false;
             RectTransform mainRt = mainObj.GetComponent<RectTransform>();
-            mainRt.anchorMin = new Vector2(0.5f, 0.5f);
-            mainRt.anchorMax = new Vector2(0.5f, 0.5f);
-            mainRt.anchoredPosition = new Vector2(22f, 12f);
-            mainRt.sizeDelta = new Vector2(376f, 28f);
+            mainRt.sizeDelta = new Vector2(240f, 28f);
 
-            // Sub line
+            // Sub line cleanly centered below fading champagne hairline
             GameObject subObj = new GameObject("Toast_SubLine");
             subObj.transform.SetParent(canvasObj.transform, false);
             Text subTxt = subObj.AddComponent<Text>();
             subTxt.font = chineseFont;
             subTxt.fontSize = 13;
             subTxt.fontStyle = FontStyle.Normal;
-            subTxt.alignment = TextAnchor.MiddleLeft;
+            subTxt.alignment = TextAnchor.MiddleCenter;
             subTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
             subTxt.verticalOverflow = VerticalWrapMode.Overflow;
             subTxt.material = matToastText;
-            subTxt.color = new Color(0.757f, 0.714f, 0.651f, 1.0f);
-            subTxt.text = "欢迎光临基米黑胶唱片行 · 当前在店 1 人";
+            subTxt.color = new Color(0.855f, 0.800f, 0.729f, 0.92f);
+            subTxt.text = "当前在线 6 人";
             subTxt.raycastTarget = false;
             RectTransform subRt = subObj.GetComponent<RectTransform>();
             subRt.anchorMin = new Vector2(0.5f, 0.5f);
             subRt.anchorMax = new Vector2(0.5f, 0.5f);
-            subRt.anchoredPosition = new Vector2(22f, -13f);
-            subRt.sizeDelta = new Vector2(376f, 22f);
+            subRt.anchoredPosition = new Vector2(0f, -18f);
+            subRt.sizeDelta = new Vector2(360f, 22f);
 
             hudRig.SetActive(false);
 
@@ -10131,7 +10133,7 @@ namespace HachimiWorld.Editor
             so.FindProperty("hudRoot").objectReferenceValue = hudRig;
             so.FindProperty("cardBackgroundImage").objectReferenceValue = bgImg;
             so.FindProperty("accentBarImage").objectReferenceValue = barImg;
-            so.FindProperty("iconGlyphText").objectReferenceValue = iconTxt;
+            so.FindProperty("iconGlyphText").objectReferenceValue = null;
             so.FindProperty("mainLineText").objectReferenceValue = mainTxt;
             so.FindProperty("subLineText").objectReferenceValue = subTxt;
             so.FindProperty("chimeAudio").objectReferenceValue = chimeSrc;
@@ -10166,7 +10168,7 @@ namespace HachimiWorld.Editor
                 Vector3 camPos = new Vector3(0.0f, 1.58f, -1.65f);
                 Quaternion camRot = Quaternion.LookRotation((new Vector3(0.0f, 1.55f, 3.6f) - camPos).normalized, Vector3.up);
                 hudRig.gameObject.SetActive(true);
-                hudRig.position = camPos + camRot * new Vector3(0f, 0.305f, 0.72f);
+                hudRig.position = camPos + camRot * new Vector3(0f, 0.335f, 0.72f);
                 hudRig.rotation = camRot;
                 Canvas.ForceUpdateCanvases();
 
