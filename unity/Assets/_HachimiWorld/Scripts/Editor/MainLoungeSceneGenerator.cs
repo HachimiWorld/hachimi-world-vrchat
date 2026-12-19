@@ -4816,8 +4816,8 @@ namespace HachimiWorld.Editor
                 // ProTV 3 real serialized field for 2D stereo default is "startWith2DAudio" ("audio3d" is [NonSerialized]!)
                 SetBoolIfFound(so, "startWith2DAudio", true);
                 SetBoolIfFound(so, "playVideoAfterLoad", true);
-                SetFloatIfFound(so, "bufferDelayAfterLoad", 1.0f);
-                SetFloatIfFound(so, "maxAllowedLoadingTime", 15.0f);
+                SetFloatIfFound(so, "bufferDelayAfterLoad", 0.0f);
+                SetFloatIfFound(so, "maxAllowedLoadingTime", 30.0f);
                 SetBoolIfFound(so, "retryUsingAlternateUrl", false);
                 SetBoolIfFound(so, "preferAlternateUrlForQuest", false);
                 SerializedProperty retryProp = so.FindProperty("defaultRetryCount");
@@ -9931,8 +9931,8 @@ namespace HachimiWorld.Editor
                 return;
             }
             SerializedObject so = new SerializedObject(tv);
-            SetFloatIfFound(so, "bufferDelayAfterLoad", 1.0f);
-            SetFloatIfFound(so, "maxAllowedLoadingTime", 15.0f);
+            SetFloatIfFound(so, "bufferDelayAfterLoad", 0.0f);
+            SetFloatIfFound(so, "maxAllowedLoadingTime", 30.0f);
             SetBoolIfFound(so, "retryUsingAlternateUrl", false);
             SetBoolIfFound(so, "preferAlternateUrlForQuest", false);
             SerializedProperty retryProp = so.FindProperty("defaultRetryCount");
@@ -9943,7 +9943,7 @@ namespace HachimiWorld.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
-            Debug.Log("[HachimiPlaybackPatch] PATCH_DONE maxAllowedLoadingTime=15 retryUsingAlternateUrl=false preferAlternateUrlForQuest=false defaultRetryCount=0");
+            Debug.Log("[HachimiPlaybackPatch] PATCH_DONE maxAllowedLoadingTime=30 bufferDelayAfterLoad=0 retryUsingAlternateUrl=false preferAlternateUrlForQuest=false defaultRetryCount=0");
         }
 
         private static void WriteResult(string text)

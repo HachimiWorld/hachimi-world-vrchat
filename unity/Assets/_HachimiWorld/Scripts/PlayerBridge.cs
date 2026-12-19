@@ -69,8 +69,6 @@ namespace HachimiWorld
         // Client-side ReplayGain loudness equalization (official single `replay_gain` dB field)
         private float _userVolume = -1f;
         private float _activeGainDb = 0f;
-        private bool _suppressPreReadyAudio = false;
-        private float _suppressAudioStartedAt = -999f;
         private float _lastAutoRecoverTime = -999f;
         private int _recoveryPlaybackEpoch = -1;
         private int _recoveryChannel = -1;
@@ -89,17 +87,15 @@ namespace HachimiWorld
             if (!hasTV) return;
 
             float now = Time.realtimeSinceStartup;
-            if (_suppressPreReadyAudio && ((tv.IsPlaying && !tv.IsLoadingMedia) || (now - _suppressAudioStartedAt) > 18f))
-            {
-                _suppressPreReadyAudio = false;
-                ApplyEffectiveVolume();
-            }
-
             if (_hasPendingMedia)
             {
                 if (now >= _nextSafeLoadTime && !tv.IsLoadingMedia)
                 {
                     DispatchPendingMedia();
+                }
+                else if (tv.IsLoadingMedia)
+                {
+                    _statusPrefix = "等待当前加载完成，随后自动切歌……";
                 }
                 else if (now < _nextSafeLoadTime)
                 {
@@ -127,24 +123,23 @@ namespace HachimiWorld
             _pendingMediaStatus = loadingStatus;
             _hasPendingMedia = true;
 
-            // Abort any in-flight/stuck ProTV load immediately so ProTV never drops the new track
-            // ("Cannot change to another media while loading") and the superseded track cannot sneak in.
-            if (tv.IsLoadingMedia)
-            {
-                tv._Stop();
-            }
-
+            // Never call tv._Stop() during load: VPManager.Stop() mutes speakers via Hide(), and late OnVideoReady
+            // after stop/timeout skips prepareMedia(). Instead queue the latest track cleanly until ProTV is idle
+            // and VRChat's 6s rate-limit window has elapsed.
             float now = Time.realtimeSinceStartup;
             if (now >= _nextSafeLoadTime && !tv.IsLoadingMedia)
             {
                 DispatchPendingMedia();
             }
+            else if (tv.IsLoadingMedia)
+            {
+                _statusPrefix = "等待当前加载完成，随后自动切歌……";
+                UpdateStatusDisplay();
+            }
             else
             {
                 int remain = Mathf.Max(1, Mathf.CeilToInt(_nextSafeLoadTime - now));
-                _statusPrefix = now < _nextSafeLoadTime
-                    ? $"切歌冷却中（约 {remain} 秒后加载）……"
-                    : loadingStatus;
+                _statusPrefix = $"切歌冷却中（约 {remain} 秒后加载）……";
                 UpdateStatusDisplay();
             }
         }
@@ -225,7 +220,7 @@ namespace HachimiWorld
             if (shouldPlay)
             {
                 if (_hasPendingMedia || tv.IsLoadingMedia) return;
-                if (tv.IsStopped || tv.IsWaitingForMedia)
+                if (tv.IsStopped || tv.IsWaitingForMedia || tv.errorState == TVErrorState.FAILED)
                 {
                     PlayChannelSlot(channelIdx, backendSlot, wallSlot, trackTitle, artistName);
                 }
@@ -302,7 +297,7 @@ namespace HachimiWorld
         {
             if (!hasTV) return;
             if (_hasPendingMedia || tv.IsLoadingMedia) return;
-            if (tv.IsStopped || tv.IsWaitingForMedia)
+            if (tv.IsStopped || tv.IsWaitingForMedia || tv.errorState == TVErrorState.FAILED)
             {
                 PlayRandomSlot(randomSlot, trackTitle, artistName);
             }
@@ -461,8 +456,6 @@ namespace HachimiWorld
             if (!hasTV) return;
             _hasPendingMedia = false;
             _recoveryPlaybackEpoch = -1;
-            _suppressPreReadyAudio = false;
-            ApplyEffectiveVolume();
             tv._Stop();
         }
 
@@ -473,15 +466,11 @@ namespace HachimiWorld
             _recoveryPlaybackEpoch = -1;
             _statusPrefix = "正在重新加载……";
             UpdateStatusDisplay();
-            if (tv.IsLoadingMedia)
-            {
-                tv._Stop();
-            }
-            if ((tv.IsStopped || tv.IsWaitingForMedia) && turntableController != null)
+            if ((tv.IsStopped || tv.IsWaitingForMedia || tv.errorState == TVErrorState.FAILED) && turntableController != null)
             {
                 turntableController.ReplayCurrentTrack();
             }
-            else if (Time.realtimeSinceStartup >= _nextSafeLoadTime)
+            else if (Time.realtimeSinceStartup >= _nextSafeLoadTime && !tv.IsLoadingMedia)
             {
                 _nextSafeLoadTime = Time.realtimeSinceStartup + 6.1f;
                 tv._ReloadMedia();
@@ -489,10 +478,6 @@ namespace HachimiWorld
             else if (turntableController != null)
             {
                 turntableController.ReplayCurrentTrack();
-            }
-            else
-            {
-                tv._ReloadMedia();
             }
         }
 
@@ -538,7 +523,6 @@ namespace HachimiWorld
         {
             if (!hasTV) return;
             EnsureUserVolumeInitialized();
-            if (_suppressPreReadyAudio) return;
             float effective = ComputeEffectiveVolume(_userVolume, _activeGainDb);
             tv.ChangeVolume(effective);
         }
@@ -633,13 +617,6 @@ namespace HachimiWorld
             {
                 _nextSafeLoadTime = now + 6.1f;
             }
-            // Silence AVPro's 0.2s pre-buffer audio bleed before ProTV's 1s owner buffer pause,
-            // then restore cleanly inside _TvMediaReady() right before playback starts from 00:00.
-            EnsureUserVolumeInitialized();
-            _suppressPreReadyAudio = true;
-            _suppressAudioStartedAt = now;
-            tv.ChangeVolume(0f);
-
             _statusPrefix = $"正在加载音频（{GetActivePlayerName()}）……";
             UpdateStatusDisplay();
         }
@@ -647,7 +624,6 @@ namespace HachimiWorld
         public override void _TvMediaReady()
         {
             base._TvMediaReady();
-            _suppressPreReadyAudio = false;
             ApplyEffectiveVolume();
             UnityEngine.Debug.Log($"[Hachimi#1641] AUDIO_READY dur={tv.videoDuration:F1}s player={GetActivePlayerName()} rg={_activeGainDb:F2}dB slot={_lastRequestedSlot}");
             _statusPrefix = $"正在播放 · {GetActivePlayerName()}";
@@ -671,7 +647,6 @@ namespace HachimiWorld
 
         public override void _TvPlay()
         {
-            _suppressPreReadyAudio = false;
             ApplyEffectiveVolume();
             _statusPrefix = $"正在播放 · {GetActivePlayerName()}";
             if (turntableController != null) turntableController.SyncVisualPlayState(true);
@@ -680,23 +655,13 @@ namespace HachimiWorld
 
         public override void _TvPause()
         {
-            _suppressPreReadyAudio = false;
-            ApplyEffectiveVolume();
             _statusPrefix = $"已暂停 · {GetActivePlayerName()}";
             if (turntableController != null) turntableController.SyncVisualPlayState(false);
             UpdateStatusDisplay();
         }
 
-        public override void _TvLoadingAbort()
-        {
-            _suppressPreReadyAudio = false;
-            ApplyEffectiveVolume();
-        }
-
         public override void _TvStop()
         {
-            _suppressPreReadyAudio = false;
-            ApplyEffectiveVolume();
             if (_hasPendingMedia) return;
             _statusPrefix = $"已停止 · {GetActivePlayerName()}";
             if (turntableController != null) turntableController.SyncVisualPlayState(false);
@@ -714,8 +679,6 @@ namespace HachimiWorld
 
         public override void _TvVideoPlayerError()
         {
-            _suppressPreReadyAudio = false;
-            ApplyEffectiveVolume();
             UnityEngine.Debug.LogWarning($"[Hachimi#1641] AUDIO_ERR err={OUT_ERROR} player={GetActivePlayerName()} slot={_lastRequestedSlot}");
 
             if (OUT_ERROR == VideoError.RateLimited)
