@@ -21,7 +21,7 @@ namespace HachimiWorld
         [SerializeField] private int defaultSlideIndex = 0;
 
         [Header("Drop & Auto-Return")]
-        [SerializeField] private float autoReturnSeconds = 45f;
+        [SerializeField] private float autoReturnSeconds = 30f;
 
         [UdonSynced] private int _slideIndex = 0;
 
@@ -43,10 +43,22 @@ namespace HachimiWorld
             _homeRot = transform.rotation;
             _objectSync = (VRCObjectSync)GetComponent(typeof(VRCObjectSync));
             _rb = GetComponent<Rigidbody>();
-
-            if (Networking.IsOwner(gameObject) && slideTextures != null && slideTextures.Length > 0)
+            if (_rb != null)
             {
-                _slideIndex = Mathf.Clamp(defaultSlideIndex, 0, slideTextures.Length - 1);
+                _rb.useGravity = false;
+                _rb.isKinematic = true;
+            }
+            if (Networking.IsOwner(gameObject))
+            {
+                if (_objectSync != null)
+                {
+                    _objectSync.SetGravity(false);
+                    _objectSync.SetKinematic(true);
+                }
+                if (slideTextures != null && slideTextures.Length > 0)
+                {
+                    _slideIndex = Mathf.Clamp(defaultSlideIndex, 0, slideTextures.Length - 1);
+                }
             }
             ApplySlideVisual();
             UpdateInteractionText();
@@ -89,7 +101,7 @@ namespace HachimiWorld
             _idleTimer = 0f;
             if (!Networking.IsOwner(gameObject)) return;
 
-            if (Vector3.SqrMagnitude(transform.position - _homePos) <= 0.0576f)
+            if (Vector3.SqrMagnitude(transform.position - _homePos) <= 0.16f)
             {
                 ReturnToStand();
             }

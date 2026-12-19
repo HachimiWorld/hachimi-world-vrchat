@@ -75,7 +75,13 @@ namespace HachimiWorld.Editor
                 // Sprint 17 Bar Brass Service Bell, 2F Loft Brass Hourglass & Bistro Coaster+Spoon
                 "Bar_BrassServiceBell", "Loft_BrassHourglass", "Bistro_LatteCoasterSpoon",
                 // Sprint 21 Elevated Channel Panel, Bar Vinyl Cleaning Brush & Window Sill Omega Headphone Stand
-                "Panel_VinylChannelSelector", "Bar_VinylCleaningBrush", "WindowSill_HeadphoneStand"
+                "Panel_VinylChannelSelector", "Bar_VinylCleaningBrush", "WindowSill_HeadphoneStand",
+                // Promo Showcase & 404 Privacy Room + Supporting Tables
+                "BarCounter_Hero", "Entrance_WebsitePortal", "Secret404_PrivacyPanel",
+                "Stand_HachimiPhone_Bar", "Pickup_HachimiPhone_Bar",
+                "Stand_HachimiPhone_Lounge", "Pickup_HachimiPhone_Lounge",
+                "Lounge_CC0_CoffeeTable", "Hero_VintageRadio_1603", "Lounge_ChristmasSnowglobe",
+                "Secret_AltarPedestal"
             };
 
             foreach (string nm in probeNames)
@@ -240,7 +246,22 @@ namespace HachimiWorld.Editor
                 ("WindowSill_HeadphoneStand", "Pickup_MungBeanBag"),
                 ("WindowSill_HeadphoneStand", "PottedPlant_WindowSouth"),
                 ("WindowSill_HeadphoneStand", "WindowSill_Books"),
-                ("WindowSill_HeadphoneStand", "WestSill_BrassBullnose")
+                ("WindowSill_HeadphoneStand", "WestSill_BrassBullnose"),
+                // Promo Showcase Phones, Stands & 404 Privacy Panel Clearance Pairs
+                ("Stand_HachimiPhone_Bar", "BarCounter_HiFiControlDeck"),
+                ("Stand_HachimiPhone_Bar", "Hero_SoundboardPad"),
+                ("Stand_HachimiPhone_Bar", "Bar_WebsiteQrCard"),
+                ("Stand_HachimiPhone_Bar", "Bar_BrassServiceBell"),
+                ("Pickup_HachimiPhone_Bar", "BarCounter_HiFiControlDeck"),
+                ("Pickup_HachimiPhone_Bar", "Hero_SoundboardPad"),
+                ("Pickup_HachimiPhone_Bar", "Bar_WebsiteQrCard"),
+                ("Pickup_HachimiPhone_Bar", "Bar_BrassServiceBell"),
+                ("Stand_HachimiPhone_Lounge", "Hero_VintageRadio_1603"),
+                ("Stand_HachimiPhone_Lounge", "Lounge_ChristmasSnowglobe"),
+                ("Pickup_HachimiPhone_Lounge", "Hero_VintageRadio_1603"),
+                ("Pickup_HachimiPhone_Lounge", "Lounge_ChristmasSnowglobe"),
+                ("Secret404_PrivacyPanel", "Poster_Secret404_Shrine"),
+                ("Secret404_PrivacyPanel", "Secret_AltarPedestal")
             };
 
             int clipCount = 0;

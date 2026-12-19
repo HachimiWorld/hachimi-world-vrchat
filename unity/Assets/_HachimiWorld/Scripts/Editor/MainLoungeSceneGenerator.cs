@@ -414,7 +414,13 @@ namespace HachimiWorld.Editor
                             AiDisclosure = "Posters, skyboxes, and scene-generation scripts assisted by AI."
                         };
 
-                        WriteResult($"UPLOADING_VRC: Starting Private World BuildAndUpload (ID={(string.IsNullOrEmpty(chosenId) ? "<NEW>" : chosenId)}, User={APIUser.CurrentUser?.displayName})...");
+                        if (EditorUserBuildSettings.activeBuildTarget == BuildTarget.Android &&
+                            EditorUserBuildSettings.androidBuildSubtarget != MobileTextureSubtarget.ASTC)
+                        {
+                            EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
+                        }
+
+                        WriteResult($"UPLOADING_VRC: Starting World BuildAndUpload (Platform={EditorUserBuildSettings.activeBuildTarget}, ID={(string.IsNullOrEmpty(chosenId) ? "<NEW>" : chosenId)}, User={APIUser.CurrentUser?.displayName})...");
                         VRC_SdkBuilder.ActiveBuildType = VRC_SdkBuilder.BuildType.Publish;
                         try
                         {
@@ -426,8 +432,9 @@ namespace HachimiWorld.Editor
                         }
 
                         string finalId = !string.IsNullOrEmpty(chosenId) ? chosenId : (pm != null ? pm.blueprintId : "");
-                        // Update thumbnail image as well when updating an existing world bundle!
-                        if (!string.IsNullOrEmpty(chosenId) && !string.IsNullOrEmpty(thumbPath) && File.Exists(thumbPath))
+                        // Update thumbnail image only on PC build (already up to date for Android companion upload)
+                        if (EditorUserBuildSettings.activeBuildTarget == BuildTarget.StandaloneWindows64 &&
+                            !string.IsNullOrEmpty(chosenId) && !string.IsNullOrEmpty(thumbPath) && File.Exists(thumbPath))
                         {
                             try
                             {
@@ -2983,7 +2990,7 @@ namespace HachimiWorld.Editor
             SetupBarServiceBell(decorRoot.transform, mats);
             // #1704: Entrance Website QR & One-Click Copy Portal Plaque flush on Wall_South + Flat-Base Bar QR Card!
             SetupWebsitePortalPlaque(decorRoot.transform, new Vector3(-4.06f, 1.50f, -4.952f), new Vector3(0f, 180f, 0f), mats);
-            SetupBarMiniQrCard(decorRoot.transform, new Vector3(4.28f, 1.075f, 0.28f), new Vector3(0f, 90f, 0f), mats);
+            SetupBarMiniQrCard(decorRoot.transform, new Vector3(4.28f, 1.075f, 0.305f), new Vector3(0f, 90f, 0f), mats);
             SetupHachimiShowcasePhones(decorRoot.transform, mats);
             CreateFramedArt("Poster_Entrance_Hachimi", decorRoot.transform,
                 new Vector3(-1.52f, 2.24f, -4.95f), new Vector3(0f, 180f, 0f), 1.00f, 1.34f, mats["DarkWood"], mats["PosterLounge"]);
@@ -6653,12 +6660,12 @@ namespace HachimiWorld.Editor
             Material matPhoneLens = CreateColorMat("Mat_HachimiPhone_Lens", "#0C0D10", 0.25f, 0.90f);
             Material matPhoneScreen = CreateScreenDisplayMat("Mat_HachimiPhone_Screen", "Assets/_HachimiWorld/Textures/Promo/Promo_Mobile_Home.jpg");
 
-            // 1. Bar Counter Showcase Phone (open space between Soundboard Pad Z=0.72 and Control Deck Z=1.52 -> Z=1.10, facing West!)
-            SpawnSingleShowcasePhone(parent, "Bar", new Vector3(4.28f, 1.075f, 1.10f), 90f, 0,
+            // 1. Bar Counter Showcase Phone (front guest rail at X=3.96, Z=1.004 — 100% clear in BOTH X & Z of Control Deck and Soundboard!)
+            SpawnSingleShowcasePhone(parent, "Bar", new Vector3(3.96f, 1.075f, 1.004f), 90f, 0,
                 mobileSlides, mats, matPhoneBody, matPhoneBack, matPhoneLens, matPhoneScreen);
 
-            // 2. Lounge Coffee Table Showcase Phone (open West arc of round coffee table (-3.76, 0.475, 0.80), facing ESE toward sofa!)
-            SpawnSingleShowcasePhone(parent, "Lounge", new Vector3(-3.76f, 0.475f, 0.80f), -105f, 1,
+            // 2. Lounge Coffee Table Showcase Phone (SW quadrant (-3.68, 0.475, 0.64) — 21cm inside marble rim, +16cm clear of Radio & +5.4cm clear of Snowglobe!)
+            SpawnSingleShowcasePhone(parent, "Lounge", new Vector3(-3.68f, 0.475f, 0.64f), -118f, 1,
                 mobileSlides, mats, matPhoneBody, matPhoneBack, matPhoneLens, matPhoneScreen);
         }
 
@@ -6672,10 +6679,10 @@ namespace HachimiWorld.Editor
             stand.transform.position = tableSurfacePos;
             stand.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
 
-            // Base plate (11.6cm x 1.2cm x 8.4cm), back rest (reclining behind phone with 6mm clearance so ZERO mesh clip!)
-            CreatePbBox($"PhoneStand_Base_{tag}", stand.transform, new Vector3(0f, 0.006f, 0.012f), new Vector3(0.116f, 0.012f, 0.084f), mats["DarkWood"], true, false);
-            CreatePbBox($"PhoneStand_Lip_{tag}", stand.transform, new Vector3(0f, 0.015f, -0.025f), new Vector3(0.110f, 0.008f, 0.008f), mats["Brass"], true, false);
-            GameObject backProp = CreatePbBox($"PhoneStand_Back_{tag}", stand.transform, new Vector3(0f, 0.056f, 0.036f), new Vector3(0.088f, 0.092f, 0.010f), mats["DarkWood"], true, false);
+            // Sleek precision walnut/brass cradle seated dead-flush on table surface (10.2cm x 1.2cm x 7.8cm base, 5mm precision clearance behind phone)
+            CreatePbBox($"PhoneStand_Base_{tag}", stand.transform, new Vector3(0f, 0.006f, 0.008f), new Vector3(0.102f, 0.012f, 0.078f), mats["DarkWood"], true, false);
+            CreatePbBox($"PhoneStand_Lip_{tag}", stand.transform, new Vector3(0f, 0.015f, -0.021f), new Vector3(0.098f, 0.008f, 0.007f), mats["Brass"], true, false);
+            GameObject backProp = CreatePbBox($"PhoneStand_Back_{tag}", stand.transform, new Vector3(0f, 0.056f, 0.020f), new Vector3(0.082f, 0.088f, 0.010f), mats["DarkWood"], true, false);
             backProp.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);
 
             // Grabbable 3D Smartphone resting cleanly above base lip (Y + 0.016m) tilted +14 deg
@@ -6750,7 +6757,7 @@ namespace HachimiWorld.Editor
             SerializedObject so = new SerializedObject(ctrl);
             so.FindProperty("screenRenderer").objectReferenceValue = screenMr;
             so.FindProperty("defaultSlideIndex").intValue = defaultSlide;
-            so.FindProperty("autoReturnSeconds").floatValue = 45f;
+            so.FindProperty("autoReturnSeconds").floatValue = 30f;
             SerializedProperty arr = so.FindProperty("slideTextures");
             arr.arraySize = mobileSlides.Length;
             for (int i = 0; i < mobileSlides.Length; i++)
@@ -6851,11 +6858,11 @@ namespace HachimiWorld.Editor
             if (oldPortal != null) Object.DestroyImmediate(oldPortal);
             SetupWebsitePortalPlaque(decorParent, new Vector3(-4.06f, 1.50f, -4.952f), new Vector3(0f, 180f, 0f), mats);
 
-            // 2. Replace Bar_WebsiteQrCard in-place with upgraded App download hook
+            // 2. Replace Bar_WebsiteQrCard in-place with upgraded App download hook (2.3cm inside South counter edge Z=0.190)
             GameObject oldBarQr = GameObject.Find("Bar_WebsiteQrCard");
             Transform barParent = oldBarQr != null ? oldBarQr.transform.parent : decorParent;
             if (oldBarQr != null) Object.DestroyImmediate(oldBarQr);
-            SetupBarMiniQrCard(barParent, new Vector3(4.28f, 1.075f, 0.28f), new Vector3(0f, 90f, 0f), mats);
+            SetupBarMiniQrCard(barParent, new Vector3(4.28f, 1.075f, 0.305f), new Vector3(0f, 90f, 0f), mats);
 
             // 3. Add/Refresh NowPlaying_BrandAttribution strip on NowPlaying_DisplayWall
             GameObject npWall = GameObject.Find("NowPlaying_DisplayWall");
@@ -6893,8 +6900,11 @@ namespace HachimiWorld.Editor
             string outDir = Path.Combine(Path.GetTempPath(), "HachimiWorld_PromoVerify");
             Directory.CreateDirectory(outDir);
             CaptureReviewShot(Path.Combine(outDir, "promo_01_entrance_showcase.png"), new Vector3(-4.10f, 1.50f, -3.35f), new Vector3(-4.10f, 1.48f, -4.95f), 46f);
-            CaptureReviewShot(Path.Combine(outDir, "promo_02_bar_phone_and_qr.png"), new Vector3(3.25f, 1.38f, 0.72f), new Vector3(4.28f, 1.18f, 0.72f), 50f);
-            CaptureReviewShot(Path.Combine(outDir, "promo_03_lounge_phone.png"), new Vector3(-3.12f, 0.78f, 0.62f), new Vector3(-3.76f, 0.58f, 0.80f), 42f);
+            CaptureReviewShot(Path.Combine(outDir, "promo_02_bar_phone_and_qr.png"), new Vector3(3.25f, 1.38f, 0.85f), new Vector3(4.15f, 1.16f, 0.92f), 50f);
+            CaptureReviewShot(Path.Combine(outDir, "promo_02b_bar_phone_topdown.png"), new Vector3(3.65f, 1.75f, 1.00f), new Vector3(4.12f, 1.08f, 1.00f), 42f);
+            CaptureReviewShot(Path.Combine(outDir, "promo_02c_bar_phone_side.png"), new Vector3(3.82f, 1.24f, 0.48f), new Vector3(4.02f, 1.15f, 1.04f), 42f);
+            CaptureReviewShot(Path.Combine(outDir, "promo_03_lounge_phone.png"), new Vector3(-3.12f, 0.78f, 0.52f), new Vector3(-3.76f, 0.58f, 0.68f), 42f);
+            CaptureReviewShot(Path.Combine(outDir, "promo_03b_lounge_phone_topdown.png"), new Vector3(-3.45f, 1.18f, 0.78f), new Vector3(-3.66f, 0.48f, 0.78f), 48f);
             CaptureReviewShot(Path.Combine(outDir, "promo_04_nowplaying_strip.png"), new Vector3(4.35f, 2.38f, 2.15f), new Vector3(6.82f, 2.38f, 2.15f), 44f);
             CaptureReviewShot(Path.Combine(outDir, "promo_05_404_privacy_panel.png"), new Vector3(5.35f, 1.48f, -2.64f), new Vector3(6.84f, 1.48f, -2.64f), 42f);
             Debug.Log($"[HachimiWorld] Promo showcase + 404 privacy upgrade applied & verified! Shots saved to: {outDir}");
