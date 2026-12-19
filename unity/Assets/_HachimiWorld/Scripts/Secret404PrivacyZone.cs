@@ -145,15 +145,15 @@ namespace HachimiWorld
             if (voiceStatusText != null)
             {
                 voiceStatusText.text = _localIn404
-                    ? "语音隔音：生效中（房外听不到此处语音）"
-                    : "语音隔音：进入 404 自动开启";
+                    ? "语音隔音：生效中（房外不可闻）"
+                    : "语音隔音：进房自动开启";
             }
 
             if (musicBtnLabel != null)
             {
                 musicBtnLabel.text = _muteMusicIn404
-                    ? "房内音乐：已静音（点此恢复）"
-                    : "房内音乐：开启中（点此静音）";
+                    ? "房内音乐：已静音"
+                    : "房内音乐：开启";
             }
 
             if (musicBtnRenderer != null)

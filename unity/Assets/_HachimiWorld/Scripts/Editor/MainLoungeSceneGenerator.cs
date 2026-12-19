@@ -2114,7 +2114,7 @@ namespace HachimiWorld.Editor
                 TextAnchor.MiddleRight, 14, 22, FontStyle.Normal, 380f);
             CreateEditorialText("NowPlaying_BrandAttribution", nowPlayingRoot.transform,
                 new Vector3(0.58f, -0.395f, -0.020f), Vector3.zero,
-                "曲库实时同步自 hachimi.world  ·  开源免费音乐社区  ·  全平台 App 畅听", 1.88f, 0.068f, HexColor("#CFAF7E"), Color.clear,
+                "曲库同步自 hachimi.world  ·  开源哈基米音乐社区  ·  提供桌面与手机客户端", 1.88f, 0.068f, HexColor("#CFAF7E"), Color.clear,
                 TextAnchor.MiddleLeft, 12, 19, FontStyle.Normal, 380f);
 
             // Sprint 4: Boutique 20-Band McIntosh/Pioneer VFD Segmented LED Spectrum Analyzer + 20 Falling Peak-Hold Caps!
@@ -6555,10 +6555,10 @@ namespace HachimiWorld.Editor
             // Invisible precision BoxCollider hotspots aligned 1:1 to the 1.52m x 0.855m printed plate!
             var hotspots = new (string name, Vector3 lPos, Vector3 size, string ev, string interactTxt)[]
             {
-                ("Btn_WebPortal_Tab0",      new Vector3(-0.2969f, -0.3540f, -0.014f), new Vector3(0.285f, 0.080f, 0.028f), "ShowPage0",        "查看：什么是基米天堂"),
-                ("Btn_WebPortal_Tab1",      new Vector3( 0.0000f, -0.3540f, -0.014f), new Vector3(0.245f, 0.080f, 0.028f), "ShowPage1",        "查看：全平台 App"),
-                ("Btn_WebPortal_Tab2",      new Vector3( 0.2969f, -0.3540f, -0.014f), new Vector3(0.245f, 0.080f, 0.028f), "ShowPage2",        "查看：开源共建"),
-                ("Btn_WebPortal_SelectUrl", new Vector3( 0.3829f, -0.1558f, -0.014f), new Vector3(0.335f, 0.068f, 0.028f), "SelectUrlForCopy", "复制官网 hachimi.world"),
+                ("Btn_WebPortal_Tab0",      new Vector3(-0.2969f, -0.3540f, -0.014f), new Vector3(0.285f, 0.080f, 0.028f), "ShowPage0",        "查看简介"),
+                ("Btn_WebPortal_Tab1",      new Vector3( 0.0000f, -0.3540f, -0.014f), new Vector3(0.245f, 0.080f, 0.028f), "ShowPage1",        "查看客户端"),
+                ("Btn_WebPortal_Tab2",      new Vector3( 0.2969f, -0.3540f, -0.014f), new Vector3(0.245f, 0.080f, 0.028f), "ShowPage2",        "查看开源信息"),
+                ("Btn_WebPortal_SelectUrl", new Vector3( 0.3829f, -0.1558f, -0.014f), new Vector3(0.335f, 0.068f, 0.028f), "SelectUrlForCopy", "选中网址"),
             };
 
             foreach (var h in hotspots)
@@ -6620,7 +6620,7 @@ namespace HachimiWorld.Editor
             CreatePbBox("BarQr_WalnutBack", head.transform, new Vector3(0f, 0f, 0.010f), new Vector3(0.178f, 0.220f, 0.018f), mats["DarkWood"], true, false);
             CreateEditorialText("BarQr_Eyebrow", head.transform,
                 new Vector3(0f, 0.088f, -0.005f), Vector3.zero,
-                "基米天堂 · 开源免费", 0.164f, 0.026f, HexColor("#FF964A"), Color.clear,
+                "基米天堂", 0.164f, 0.026f, HexColor("#FF964A"), Color.clear,
                 TextAnchor.MiddleCenter, 8, 14, FontStyle.Bold, 700f);
 
             GameObject qr = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -6634,7 +6634,7 @@ namespace HachimiWorld.Editor
 
             CreateEditorialText("BarQr_Label", head.transform,
                 new Vector3(0f, -0.078f, -0.005f), Vector3.zero,
-                "喜欢这首歌？\n扫码装 App 带走听", 0.166f, 0.044f, HexColor("#FAF4EA"), Color.clear,
+                "扫码下载客户端\nhachimi.world", 0.166f, 0.044f, HexColor("#FAF4EA"), Color.clear,
                 TextAnchor.MiddleCenter, 8, 15, FontStyle.Bold, 700f);
         }
 
@@ -6741,8 +6741,8 @@ namespace HachimiWorld.Editor
             pickup.orientation = VRC_Pickup.PickupOrientation.Any;
             pickup.pickupable = true;
             pickup.proximity = 2.0f;
-            pickup.InteractionText = "拿起手机查看基米天堂 App";
-            pickup.UseText = "切换 App 界面";
+            pickup.InteractionText = "拿起手机";
+            pickup.UseText = "切换页面";
 
             phone.AddComponent<VRCObjectSync>();
 
@@ -6777,7 +6777,7 @@ namespace HachimiWorld.Editor
 
             CreateEditorialText("Privacy404_Title", root.transform,
                 new Vector3(0f, 0.088f, -0.012f), Vector3.zero,
-                "404 隔音密室 · 本地音频设置", 0.44f, 0.044f, HexColor("#E8C478"), Color.clear,
+                "404 隔音室", 0.44f, 0.044f, HexColor("#E8C478"), Color.clear,
                 TextAnchor.MiddleCenter, 11, 18, FontStyle.Bold, 560f);
 
             GameObject led = CreatePbBox("Privacy404_VoiceLed", root.transform, new Vector3(-0.195f, 0.032f, -0.012f), new Vector3(0.018f, 0.018f, 0.008f), matLed, false, false);
@@ -6785,7 +6785,7 @@ namespace HachimiWorld.Editor
 
             Text voiceStatusTxt = CreateEditorialText("Privacy404_VoiceStatus", root.transform,
                 new Vector3(0.020f, 0.032f, -0.012f), Vector3.zero,
-                "语音隔音：进入 404 自动开启", 0.40f, 0.040f, HexColor("#A8D65E"), Color.clear,
+                "语音隔音：进房自动开启", 0.40f, 0.040f, HexColor("#A8D65E"), Color.clear,
                 TextAnchor.MiddleLeft, 9, 15, FontStyle.Normal, 560f);
 
             // Local Music Mute Toggle Button inside 404 room
@@ -6801,7 +6801,7 @@ namespace HachimiWorld.Editor
 
             Text btnLbl = CreateEditorialText("Privacy404_MusicBtnLabel", btnHolder.transform,
                 new Vector3(0f, 0f, -0.011f), Vector3.zero,
-                "房内音乐：开启中（点此静音）", 0.39f, 0.066f, HexColor("#FFFBF4"), Color.clear,
+                "房内音乐：开启", 0.39f, 0.066f, HexColor("#FFFBF4"), Color.clear,
                 TextAnchor.MiddleCenter, 11, 18, FontStyle.Bold, 540f);
 
             Secret404PrivacyZone zoneCtrl = root.AddUdonSharpComponent<Secret404PrivacyZone>();
@@ -6817,6 +6817,7 @@ namespace HachimiWorld.Editor
             UdonSharpEditorUtility.CopyProxyToUdon(zoneCtrl);
 
             SimpleInteractButton sib = btnHolder.AddUdonSharpComponent<SimpleInteractButton>();
+            sib.InteractionText = "切换房内音乐";
             SerializedObject soSib = new SerializedObject(sib);
             soSib.FindProperty("targetBehaviour").objectReferenceValue = zoneCtrl;
             soSib.FindProperty("eventName").stringValue = "ToggleLocalMusicIn404";
@@ -6864,7 +6865,7 @@ namespace HachimiWorld.Editor
                 if (oldAttr != null) Object.DestroyImmediate(oldAttr.gameObject);
                 CreateEditorialText("NowPlaying_BrandAttribution", npWall.transform,
                     new Vector3(0.58f, -0.395f, -0.020f), Vector3.zero,
-                    "曲库实时同步自 hachimi.world  ·  开源免费音乐社区  ·  全平台 App 畅听", 1.88f, 0.068f, HexColor("#CFAF7E"), Color.clear,
+                    "曲库同步自 hachimi.world  ·  开源哈基米音乐社区  ·  提供桌面与手机客户端", 1.88f, 0.068f, HexColor("#CFAF7E"), Color.clear,
                     TextAnchor.MiddleLeft, 12, 19, FontStyle.Normal, 380f);
             }
 

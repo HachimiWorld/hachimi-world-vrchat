@@ -175,10 +175,10 @@ namespace HachimiWorld
             int idx = slideTextures != null && slideTextures.Length > 0
                 ? Mathf.Clamp(_slideIndex, 0, slideTextures.Length - 1)
                 : 0;
-            if (idx == 0) InteractionText = "拿起手机预览基米天堂 App（主页）";
-            else if (idx == 1) InteractionText = "拿起手机预览基米天堂 App（播放页）";
-            else if (idx == 2) InteractionText = "拿起手机预览基米天堂 App（滚动歌词）";
-            else InteractionText = "拿起手机预览基米天堂 App（扫码下载）";
+            if (idx == 0) InteractionText = "拿起手机（主页）";
+            else if (idx == 1) InteractionText = "拿起手机（播放页）";
+            else if (idx == 2) InteractionText = "拿起手机（歌词页）";
+            else InteractionText = "拿起手机（下载与官网）";
         }
     }
 }
