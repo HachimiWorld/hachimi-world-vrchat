@@ -11,7 +11,7 @@ Shader "HachimiWorld/TelescopeViewfinder"
         _Aspect ("Quad Aspect (W/H)", Float) = 1.5
         _LensRadius ("Eyepiece Radius", Range(0.05, 0.48)) = 0.112
         _RimWidth ("Brass Rim Width", Range(0.002, 0.04)) = 0.0075
-        _Fisheye ("Extra Optical Bulge", Range(0.0, 0.45)) = 0.24
+        _Fisheye ("Extra Optical Bulge", Range(0.0, 0.45)) = 0.14
     }
     SubShader
     {

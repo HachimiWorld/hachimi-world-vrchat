@@ -8148,9 +8148,7 @@ namespace HachimiWorld.Editor
 
             string[] texPaths =
             {
-                "Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_01_Blue.jpg",
-                "Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_02_Honey.jpg",
-                "Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_03_Cat.jpg"
+                "Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_CommunityTeio.jpg"
             };
 
             var loadedTex = new List<Texture2D>();
@@ -8182,14 +8180,14 @@ namespace HachimiWorld.Editor
             Material matView = CreateCustomShaderMat("Mat_Telescope_Viewfinder", "HachimiWorld/TelescopeViewfinder");
             if (loadedTex.Count > 0) matView.SetTexture("_MainTex", loadedTex[0]);
             matView.SetFloat("_Opacity", 1.0f);
-            matView.SetFloat("_Zoom", 1.02f);
+            matView.SetFloat("_Zoom", 0.96f);
             matView.SetFloat("_Tilt", 0.0f);
             matView.SetFloat("_PanX", 0.0f);
             matView.SetFloat("_PanY", 0.0f);
             matView.SetFloat("_Aspect", 1.5f);
             matView.SetFloat("_LensRadius", 0.112f);
             matView.SetFloat("_RimWidth", 0.0075f);
-            matView.SetFloat("_Fisheye", 0.24f);
+            matView.SetFloat("_Fisheye", 0.14f);
             EditorUtility.SetDirty(matView);
 
             GameObject oldRig = GameObject.Find("Telescope_ViewfinderRig");
@@ -8266,9 +8264,7 @@ namespace HachimiWorld.Editor
                 MeshRenderer mr = rig.GetComponentInChildren<MeshRenderer>(true);
                 string[] previewTex =
                 {
-                    "Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_01_Blue.jpg",
-                    "Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_02_Honey.jpg",
-                    "Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_03_Cat.jpg"
+                    "Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_CommunityTeio.jpg"
                 };
                 for (int i = 0; i < previewTex.Length; i++)
                 {
@@ -8277,10 +8273,10 @@ namespace HachimiWorld.Editor
                     {
                         mr.sharedMaterial.SetTexture("_MainTex", t);
                         mr.sharedMaterial.SetFloat("_Opacity", 1f);
-                        mr.sharedMaterial.SetFloat("_Zoom", 1.03f);
-                        mr.sharedMaterial.SetFloat("_Tilt", i == 0 ? 0.04f : (i == 1 ? -0.03f : 0.02f));
+                        mr.sharedMaterial.SetFloat("_Zoom", 0.96f);
+                        mr.sharedMaterial.SetFloat("_Tilt", 0.03f);
                     }
-                    CaptureReviewShot(Path.Combine(outDir, $"telescope_view_{i + 1:00}.png"),
+                    CaptureReviewShot(Path.Combine(outDir, "telescope_view_community.png"),
                         new Vector3(0f, 8.0f, 0f), new Vector3(0f, 8.0f, 1.0f), 60f);
                 }
                 // Reset default texture to #1 and deactivate rig at spawn!
