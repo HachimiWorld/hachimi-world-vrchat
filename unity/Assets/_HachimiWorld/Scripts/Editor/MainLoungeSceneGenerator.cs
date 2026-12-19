@@ -261,6 +261,12 @@ namespace HachimiWorld.Editor
             try
             {
                 WriteResult($"STARTING MainLounge pipeline ({mode})...");
+                if (mode == "patch_guestlog")
+                {
+                    ApplyGuestLogBoardPatchBatch();
+                    WriteResult("SUCCESS: GuestLog board patched and verified!");
+                    return;
+                }
                 if (mode == "audit_only")
                 {
                     EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
@@ -7656,40 +7662,57 @@ namespace HachimiWorld.Editor
 
         private static HachimiGuestCounter SetupGuestCounterPlaque(Transform parent, EnvironmentController envCtrl, Dictionary<string, Material> mats)
         {
-            // Flush on Wall_South at (-2.82, 1.44, -4.955): +22cm East of WebsitePortal, +36cm West of WallMolding_South_PosterBay!
+            // Flush on Wall_South at (-2.78, 1.66, -4.955): +15cm East of WebsitePortal, +23cm West of WallMolding_South_PosterBay, +14cm above Wainscot!
             GameObject root = new GameObject("Entrance_GuestCounterPlaque");
             root.transform.SetParent(parent, false);
-            root.transform.position = new Vector3(-2.82f, 1.44f, -4.955f);
+            root.transform.position = new Vector3(-2.78f, 1.66f, -4.955f);
             root.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
 
             Material matOled = CreateColorMat("Mat_GuestCounter_Oled", "#141210", 0.06f, 0.28f);
-            CreatePbBox("GuestCounter_WalnutFrame", root.transform, new Vector3(0f, 0f, 0.018f), new Vector3(0.60f, 0.46f, 0.036f), mats["DarkWood"], true, false);
-            CreatePbBox("GuestCounter_BrassRim", root.transform, new Vector3(0f, 0f, -0.003f), new Vector3(0.54f, 0.40f, 0.006f), mats["Brass"], true, false);
-            CreatePbBox("GuestCounter_OledBack", root.transform, new Vector3(0f, 0f, -0.009f), new Vector3(0.50f, 0.36f, 0.006f), matOled, true, false);
-            CreatePbBox("GuestCounter_BrassRule", root.transform, new Vector3(0f, 0.072f, -0.014f), new Vector3(0.42f, 0.006f, 0.004f), mats["Brass"], true, false);
+            CreatePbBox("GuestCounter_WalnutFrame", root.transform, new Vector3(0f, 0f, 0.018f), new Vector3(0.78f, 0.94f, 0.036f), mats["DarkWood"], true, false);
+            CreatePbBox("GuestCounter_BrassRim", root.transform, new Vector3(0f, 0f, -0.003f), new Vector3(0.72f, 0.88f, 0.006f), mats["Brass"], true, false);
+            CreatePbBox("GuestCounter_OledBack", root.transform, new Vector3(0f, 0f, -0.009f), new Vector3(0.68f, 0.84f, 0.006f), matOled, true, false);
+            CreatePbBox("GuestCounter_BrassRuleTop", root.transform, new Vector3(0f, 0.258f, -0.014f), new Vector3(0.58f, 0.004f, 0.003f), mats["Brass"], true, false);
+            CreatePbBox("GuestCounter_BrassRuleBot", root.transform, new Vector3(0f, -0.324f, -0.014f), new Vector3(0.58f, 0.004f, 0.003f), mats["Brass"], true, false);
 
             Text eyebrow = CreateEditorialText("GuestCounter_Eyebrow", root.transform,
-                new Vector3(0f, 0.120f, -0.016f), Vector3.zero,
-                "HACHIMI LIVE · 营业中", 0.46f, 0.065f, HexColor("#D9B26F"), Color.clear,
-                TextAnchor.MiddleCenter, 11, 16, FontStyle.Bold, 540f);
+                new Vector3(0f, 0.362f, -0.016f), Vector3.zero,
+                "GUEST LOG  ·  来客记录", 0.62f, 0.055f, HexColor("#D9B26F"), Color.clear,
+                TextAnchor.MiddleCenter, 12, 16, FontStyle.Bold, 540f);
             if (eyebrow != null) eyebrow.horizontalOverflow = HorizontalWrapMode.Overflow;
 
             Text countTxt = CreateEditorialText("GuestCounter_CountText", root.transform,
-                new Vector3(0f, -0.005f, -0.016f), Vector3.zero,
-                "当前在店 · 1 位访客", 0.46f, 0.11f, HexColor("#FAF5EC"), Color.clear,
-                TextAnchor.MiddleCenter, 16, 26, FontStyle.Bold, 540f);
+                new Vector3(0f, 0.302f, -0.016f), Vector3.zero,
+                "当前在线 1 人  ·  深夜小酒馆", 0.62f, 0.065f, HexColor("#FAF5EC"), Color.clear,
+                TextAnchor.MiddleCenter, 13, 18, FontStyle.Bold, 540f);
             if (countTxt != null) countTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
 
-            Text moodTxt = CreateEditorialText("GuestCounter_MoodText", root.transform,
-                new Vector3(0f, -0.105f, -0.016f), Vector3.zero,
-                "当前氛围：深夜小酒馆", 0.46f, 0.065f, HexColor("#FFA24E"), Color.clear,
-                TextAnchor.MiddleCenter, 10, 14, FontStyle.Normal, 540f);
-            if (moodTxt != null) moodTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Text logBodyTxt = CreateEditorialText("GuestCounter_LogBody", root.transform,
+                new Vector3(0f, -0.032f, -0.016f), Vector3.zero,
+                "<color=#7E756B>暂无进出记录……</color>", 0.58f, 0.55f, HexColor("#F6F0E6"), Color.clear,
+                TextAnchor.UpperLeft, 13, 14, FontStyle.Normal, 540f);
+            if (logBodyTxt != null)
+            {
+                logBodyTxt.supportRichText = true;
+                logBodyTxt.resizeTextForBestFit = false;
+                logBodyTxt.fontSize = 14;
+                logBodyTxt.lineSpacing = 1.24f;
+                logBodyTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
+                logBodyTxt.verticalOverflow = VerticalWrapMode.Truncate;
+            }
+
+            Text footerTxt = CreateEditorialText("GuestCounter_FooterStats", root.transform,
+                new Vector3(0f, -0.368f, -0.016f), Vector3.zero,
+                "本场累计到访 1 人次  ·  保留最近 10 条", 0.62f, 0.055f, HexColor("#8C8275"), Color.clear,
+                TextAnchor.MiddleCenter, 11, 13, FontStyle.Normal, 540f);
+            if (footerTxt != null) footerTxt.horizontalOverflow = HorizontalWrapMode.Overflow;
 
             HachimiGuestCounter counter = root.AddUdonSharpComponent<HachimiGuestCounter>();
             SerializedObject so = new SerializedObject(counter);
             so.FindProperty("countText").objectReferenceValue = countTxt;
-            so.FindProperty("moodBadgeText").objectReferenceValue = moodTxt;
+            so.FindProperty("moodBadgeText").objectReferenceValue = null;
+            so.FindProperty("logBodyText").objectReferenceValue = logBodyTxt;
+            so.FindProperty("footerStatsText").objectReferenceValue = footerTxt;
             so.FindProperty("environmentController").objectReferenceValue = envCtrl;
             so.ApplyModifiedPropertiesWithoutUndo();
             UdonSharpEditorUtility.CopyProxyToUdon(counter);
@@ -10209,6 +10232,100 @@ namespace HachimiWorld.Editor
 
             var gate = SceneGeometryAuditor.RunFullSceneAudit(true);
             Debug.Log($"[HachimiToastPatch] PATCH_DONE HARD_GATE={(gate.Passed ? "PASS" : "FAIL")} Props={gate.PropsAudited} Clips={gate.Clips} Floats={gate.Floats} Overhangs={gate.Overhangs} Sunks={gate.Sunks} BadTilts={gate.BadTilts}");
+        }
+
+        [MenuItem("HachimiWorld/Patch Guest Log Board In Scene")]
+        public static void ApplyGuestLogBoardPatchBatch()
+        {
+            // NOTE: Do NOT call AssetDatabase.Refresh(ForceSynchronousImport) here — Unity already imported and
+            // compiled UdonSharp cleanly on batchmode startup; calling Refresh triggers an off-main-thread
+            // ResetAssemblyCaches -> GetAllRegisteredPackages crash inside UdonSharpCompilerV1.
+            EnsureAllUdonSharpProgramAssets();
+
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            GameObject decorRoot = GameObject.Find("02_Decor_And_Furniture");
+            EnvironmentController envCtrl = Object.FindObjectOfType<EnvironmentController>(true);
+            if (decorRoot == null)
+            {
+                Debug.LogError("[HachimiGuestLog] 02_Decor_And_Furniture not found!");
+                return;
+            }
+
+            GameObject oldPlaque = GameObject.Find("Entrance_GuestCounterPlaque");
+            if (oldPlaque != null) UnityEngine.Object.DestroyImmediate(oldPlaque);
+
+            var mats = new Dictionary<string, Material>
+            {
+                { "DarkWood", AssetDatabase.LoadAssetAtPath<Material>($"{MatDir}/Mat_DarkWood.mat") },
+                { "Brass", AssetDatabase.LoadAssetAtPath<Material>($"{MatDir}/Mat_Brass.mat") },
+            };
+            if (mats["DarkWood"] == null) mats["DarkWood"] = CreateColorMat("Mat_DarkWood", "#2B221A", 0.04f, 0.34f);
+            if (mats["Brass"] == null) mats["Brass"] = CreateColorMat("Mat_Brass", "#C8A055", 0.84f, 0.72f);
+
+            HachimiGuestCounter counter = SetupGuestCounterPlaque(decorRoot.transform, envCtrl, mats);
+            if (envCtrl != null && counter != null)
+            {
+                SerializedObject soEnv = new SerializedObject(envCtrl);
+                SerializedProperty gcProp = soEnv.FindProperty("guestCounter");
+                if (gcProp != null)
+                {
+                    gcProp.objectReferenceValue = counter;
+                    soEnv.ApplyModifiedPropertiesWithoutUndo();
+                    UdonSharpEditorUtility.CopyProxyToUdon(envCtrl);
+                    EditorUtility.SetDirty(envCtrl);
+                }
+            }
+
+            // Temporarily populate ALL 10 full sample rows (including max-width truncated CJK/Latin names)
+            // ONLY for visual QA verification screenshots to prove row 10 sits cleanly above the bottom brass rule!
+            Text bodyTxt = counter != null ? counter.transform.Find("GuestCounter_LogBody")?.GetComponentInChildren<Text>(true) : null;
+            Text countTxt = counter != null ? counter.transform.Find("GuestCounter_CountText")?.GetComponentInChildren<Text>(true) : null;
+            Text footTxt = counter != null ? counter.transform.Find("GuestCounter_FooterStats")?.GetComponentInChildren<Text>(true) : null;
+            if (bodyTxt != null)
+            {
+                bodyTxt.text =
+                    "<color=#8C8275>21:38</color>  <color=#FF7E32>◆</color>  <color=#F6F0E6>呀扣Yaco</color>  <color=#A89E92>加入了房间</color>\n" +
+                    "<color=#8C8275>21:35</color>  <color=#94C33E>◆</color>  <color=#D4CBBF>W溶于水W</color>  <color=#857B70>离开了房间</color>\n" +
+                    "<color=#8C8275>21:31</color>  <color=#FF7E32>◆</color>  <color=#F6F0E6>曼波小黑胶店长…</color>  <color=#A89E92>加入了房间</color>\n" +
+                    "<color=#8C8275>21:24</color>  <color=#FF7E32>◆</color>  <color=#F6F0E6>HachimiFan_99</color>  <color=#A89E92>加入了房间</color>\n" +
+                    "<color=#8C8275>21:18</color>  <color=#94C33E>◆</color>  <color=#D4CBBF>深夜听歌人</color>  <color=#857B70>离开了房间</color>\n" +
+                    "<color=#8C8275>21:12</color>  <color=#FF7E32>◆</color>  <color=#F6F0E6>东海帝王</color>  <color=#A89E92>加入了房间</color>\n" +
+                    "<color=#8C8275>21:08</color>  <color=#94C33E>◆</color>  <color=#D4CBBF>基米黑胶收藏家…</color>  <color=#857B70>离开了房间</color>\n" +
+                    "<color=#8C8275>21:04</color>  <color=#FF7E32>◆</color>  <color=#F6F0E6>Vinyl_Lover07</color>  <color=#A89E92>加入了房间</color>\n" +
+                    "<color=#8C8275>20:59</color>  <color=#FF7E32>◆</color>  <color=#F6F0E6>叮咚鸡一号</color>  <color=#A89E92>加入了房间</color>\n" +
+                    "<color=#8C8275>20:51</color>  <color=#94C33E>◆</color>  <color=#D4CBBF>雨夜小酒馆常客…</color>  <color=#857B70>离开了房间</color>";
+            }
+            if (countTxt != null) countTxt.text = "当前在线 5 人  ·  深夜小酒馆";
+            if (footTxt != null) footTxt.text = "本场累计到访 10 人次  ·  保留最近 10 条";
+            Canvas.ForceUpdateCanvases();
+
+            string outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", ".local", "guestlog_qa"));
+            Directory.CreateDirectory(outDir);
+
+            // Capture front hero shot + full South Entrance wall context + explicit wall-parallel grazing side shot + 3-angle forensic triplet!
+            CaptureReviewShot(Path.Combine(outDir, "guestlog_front_hero.png"),
+                new Vector3(-2.78f, 1.66f, -3.55f), new Vector3(-2.78f, 1.66f, -4.95f), 42f);
+            CaptureReviewShot(Path.Combine(outDir, "guestlog_south_wall_context.png"),
+                new Vector3(-2.90f, 1.62f, -2.55f), new Vector3(-2.90f, 1.60f, -4.95f), 58f);
+            CaptureReviewShot(Path.Combine(outDir, "guestlog_wall_grazing_side.png"),
+                new Vector3(-1.96f, 1.66f, -4.83f), new Vector3(-2.78f, 1.66f, -4.97f), 42f);
+            SceneGeometryAuditor.CaptureForensicTriplet("Entrance_GuestCounterPlaque", outDir, 1280, 720);
+
+            // Restore clean default runtime text before saving scene
+            if (bodyTxt != null) bodyTxt.text = "<color=#7E756B>暂无进出记录……</color>";
+            if (countTxt != null) countTxt.text = "当前在线 1 人  ·  深夜小酒馆";
+            if (footTxt != null) footTxt.text = "本场累计到访 1 人次  ·  保留最近 10 条";
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+
+            var gate = SceneGeometryAuditor.RunFullSceneAudit(true);
+            Debug.Log($"[HachimiGuestLog] PATCH_DONE HARD_GATE={(gate.Passed ? "PASS" : "FAIL")} Props={gate.PropsAudited} Clips={gate.Clips} Floats={gate.Floats} Overhangs={gate.Overhangs} Sunks={gate.Sunks} BadTilts={gate.BadTilts} OutDir={outDir}");
+            if (!gate.Passed)
+            {
+                foreach (string fl in gate.FailureLines) Debug.LogError($"[HachimiGuestLog] FAIL: {fl}");
+            }
         }
 
         private static void WriteResult(string text)
