@@ -261,6 +261,38 @@ namespace HachimiWorld.Editor
             try
             {
                 WriteResult($"STARTING MainLounge pipeline ({mode})...");
+                if (mode == "update_thumbnail")
+                {
+                    EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
+                    await System.Threading.Tasks.Task.Delay(1500);
+                    for (int loginWait = 0; loginWait < 25 && !APIUser.IsLoggedIn; loginWait++)
+                    {
+                        if (VRCSdkControlPanel.window != null) VRCSdkControlPanel.window.Repaint();
+                        await System.Threading.Tasks.Task.Delay(1000);
+                    }
+                    if (!APIUser.IsLoggedIn)
+                    {
+                        WriteResult("FAILED: Not logged in to VRChat SDK for update_thumbnail.");
+                        return;
+                    }
+                    string cid = ResolveWorldBlueprintId();
+                    if (string.IsNullOrEmpty(cid))
+                    {
+                        WriteResult("FAILED: No local world ID configured in .local/world_id.txt.");
+                        return;
+                    }
+                    string thumbPath = Path.GetFullPath("Assets/_HachimiWorld/Textures/Art/WorldThumbnail_HachimiLounge.png");
+                    if (!File.Exists(thumbPath))
+                    {
+                        WriteResult($"FAILED: Thumbnail file missing at {thumbPath}");
+                        return;
+                    }
+                    VRCWorld existing = await VRCApi.GetWorld(cid, true);
+                    WriteResult($"FOUND_WORLD: ID={existing.ID} Name={existing.Name} Release={existing.ReleaseStatus}");
+                    await VRCApi.UpdateWorldImage(existing.ID, existing, thumbPath);
+                    WriteResult($"SUCCESS: Live world thumbnail updated! WorldID={existing.ID} Thumb={Path.GetFileName(thumbPath)} ({new FileInfo(thumbPath).Length} bytes)");
+                    return;
+                }
                 if (mode == "patch_guestlog")
                 {
                     ApplyGuestLogBoardPatchBatch();
