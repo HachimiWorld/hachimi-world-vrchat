@@ -133,9 +133,10 @@ namespace HachimiWorld
             float t = _peekTimer;
             float popT = Mathf.Clamp01(t / 0.28f);
             float easeOutBack = 1f + 1.45f * Mathf.Pow(popT - 1f, 3f) + 0.45f * Mathf.Pow(popT - 1f, 2f);
-            float baseZoom = Mathf.Lerp(0.76f, 0.96f, easeOutBack);
+            float baseZoom = Mathf.Lerp(0.82f, 1.10f, easeOutBack);
             float breathe = Mathf.Sin(t * 2.1f) * 0.022f;
-            float curiousTilt = Mathf.Sin(t * 1.15f + 0.6f) * 0.048f;
+            // Preset C playful -7 deg curious head tilt + gentle alive sway
+            float curiousTilt = -0.122f + Mathf.Sin(t * 1.15f + 0.6f) * 0.042f;
             float panX = Mathf.Sin(t * 0.85f) * 0.012f;
             float panY = Mathf.Cos(t * 1.05f) * 0.010f;
 

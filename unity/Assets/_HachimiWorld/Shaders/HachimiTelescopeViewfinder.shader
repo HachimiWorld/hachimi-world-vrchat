@@ -11,8 +11,10 @@ Shader "HachimiWorld/TelescopeViewfinder"
         _Aspect ("Quad Aspect (W/H)", Float) = 1.5
         _LensRadius ("Eyepiece Radius", Range(0.05, 0.48)) = 0.112
         _RimWidth ("Brass Rim Width", Range(0.002, 0.04)) = 0.0075
-        _Fisheye ("Wide-Angle Fisheye Strength", Range(0.0, 1.0)) = 0.64
-        _FocusY ("Fisheye Focal Center Y", Range(-0.4, 0.4)) = -0.18
+        _Fisheye ("Wide-Angle Fisheye Strength", Range(0.0, 1.0)) = 0.80
+        _FocusX ("Fisheye Focal Center X", Range(-0.4, 0.4)) = 0.24
+        _FocusY ("Fisheye Focal Center Y", Range(-0.4, 0.4)) = -0.15
+        _BaseOffsetX ("Texture Horizontal Offset", Range(-0.25, 0.25)) = 0.06
         _BaseOffsetY ("Texture Vertical Offset", Range(-0.25, 0.25)) = -0.07
     }
     SubShader
@@ -54,7 +56,9 @@ Shader "HachimiWorld/TelescopeViewfinder"
             float _LensRadius;
             float _RimWidth;
             float _Fisheye;
+            float _FocusX;
             float _FocusY;
+            float _BaseOffsetX;
             float _BaseOffsetY;
 
             v2f vert(appdata v)
@@ -88,20 +92,19 @@ Shader "HachimiWorld/TelescopeViewfinder"
                 float2 lp = p / max(innerR, 0.001); // normalized [-1..1] inside circle
                 float rNorm = length(lp);
 
-                // True wide-angle peephole fisheye focused right on her EYES (_FocusY):
-                // Magnifies & bulges her eyes right toward the lens while forehead/ears & collar curve away!
-                float2 focus = float2(0.0, _FocusY);
+                // True wide-angle peephole fisheye focused on Preset C (right eye curious tilt):
+                float2 focus = float2(_FocusX, _FocusY);
                 float2 rel = lp - focus;
                 float rFocus = length(rel);
                 float rF2 = rFocus * rFocus;
-                float rScale = (1.0 - _Fisheye * 0.58) + (_Fisheye * 0.68) * rF2;
+                float rScale = (1.0 - _Fisheye * 0.62) + (_Fisheye * 0.72) * rF2;
                 float2 warped = (focus + rel * rScale) / max(_Zoom, 0.25);
 
                 // Rotate by subtle curious head tilt
                 float s = sin(_Tilt);
                 float c = cos(_Tilt);
                 float2 rotP = float2(warped.x * c - warped.y * s, warped.x * s + warped.y * c);
-                float2 sampleUv = rotP * 0.495 + float2(0.5 + _PanX, 0.5 + _BaseOffsetY + _PanY);
+                float2 sampleUv = rotP * 0.495 + float2(0.5 + _BaseOffsetX + _PanX, 0.5 + _BaseOffsetY + _PanY);
 
                 // Optical chromatic aberration near glass rim for authentic wide-angle peephole feel
                 float r2 = rNorm * rNorm;

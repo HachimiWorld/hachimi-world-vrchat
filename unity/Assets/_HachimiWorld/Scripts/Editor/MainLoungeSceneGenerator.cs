@@ -8180,15 +8180,17 @@ namespace HachimiWorld.Editor
             Material matView = CreateCustomShaderMat("Mat_Telescope_Viewfinder", "HachimiWorld/TelescopeViewfinder");
             if (loadedTex.Count > 0) matView.SetTexture("_MainTex", loadedTex[0]);
             matView.SetFloat("_Opacity", 1.0f);
-            matView.SetFloat("_Zoom", 0.96f);
-            matView.SetFloat("_Tilt", 0.0f);
+            matView.SetFloat("_Zoom", 1.10f);
+            matView.SetFloat("_Tilt", -0.122f);
             matView.SetFloat("_PanX", 0.0f);
             matView.SetFloat("_PanY", 0.0f);
             matView.SetFloat("_Aspect", 1.5f);
             matView.SetFloat("_LensRadius", 0.112f);
             matView.SetFloat("_RimWidth", 0.0075f);
-            matView.SetFloat("_Fisheye", 0.64f);
-            matView.SetFloat("_FocusY", -0.18f);
+            matView.SetFloat("_Fisheye", 0.80f);
+            matView.SetFloat("_FocusX", 0.24f);
+            matView.SetFloat("_FocusY", -0.15f);
+            matView.SetFloat("_BaseOffsetX", 0.06f);
             matView.SetFloat("_BaseOffsetY", -0.07f);
             EditorUtility.SetDirty(matView);
 
@@ -8275,8 +8277,8 @@ namespace HachimiWorld.Editor
                     {
                         mr.sharedMaterial.SetTexture("_MainTex", t);
                         mr.sharedMaterial.SetFloat("_Opacity", 1f);
-                        mr.sharedMaterial.SetFloat("_Zoom", 0.96f);
-                        mr.sharedMaterial.SetFloat("_Tilt", 0.03f);
+                        mr.sharedMaterial.SetFloat("_Zoom", 1.10f);
+                        mr.sharedMaterial.SetFloat("_Tilt", -0.122f);
                     }
                     CaptureReviewShot(Path.Combine(outDir, "telescope_view_community.png"),
                         new Vector3(0f, 8.0f, 0f), new Vector3(0f, 8.0f, 1.0f), 60f);

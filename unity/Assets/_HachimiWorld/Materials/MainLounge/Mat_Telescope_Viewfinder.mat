@@ -30,15 +30,17 @@ Material:
     m_Ints: []
     m_Floats:
     - _Aspect: 1.5
+    - _BaseOffsetX: 0.06
     - _BaseOffsetY: -0.07
-    - _Fisheye: 0.64
-    - _FocusY: -0.18
+    - _Fisheye: 0.8
+    - _FocusX: 0.24
+    - _FocusY: -0.15
     - _LensRadius: 0.112
     - _Opacity: 1
     - _PanX: 0
     - _PanY: 0
     - _RimWidth: 0.0075
     - _Tilt: 0
-    - _Zoom: 0.96
+    - _Zoom: 1.1
     m_Colors: []
   m_BuildTextureStacks: []
