@@ -2982,7 +2982,7 @@ namespace HachimiWorld.Editor
             // Sprint 17 S17.1: Synced Boutique Brass Countertop Service Bell at guest-facing SW Bar corner (4.020, 1.075, 0.440)!
             SetupBarServiceBell(decorRoot.transform, mats);
             // #1704: Entrance Website QR & One-Click Copy Portal Plaque flush on Wall_South + Flat-Base Bar QR Card!
-            SetupWebsitePortalPlaque(decorRoot.transform, new Vector3(-4.10f, 1.48f, -4.952f), new Vector3(0f, 180f, 0f), mats);
+            SetupWebsitePortalPlaque(decorRoot.transform, new Vector3(-4.06f, 1.50f, -4.952f), new Vector3(0f, 180f, 0f), mats);
             SetupBarMiniQrCard(decorRoot.transform, new Vector3(4.28f, 1.075f, 0.28f), new Vector3(0f, 90f, 0f), mats);
             SetupHachimiShowcasePhones(decorRoot.transform, mats);
             CreateFramedArt("Poster_Entrance_Hachimi", decorRoot.transform,
@@ -6422,20 +6422,21 @@ namespace HachimiWorld.Editor
                 TextureImporter ti = AssetImporter.GetAtPath(rel) as TextureImporter;
                 if (ti == null) continue;
 
-                bool isDesktop = Path.GetFileName(file).Contains("Desktop");
-                int pcSize = isDesktop ? 2048 : 1024;
-                int androidSize = 1024;
+                string fn = Path.GetFileName(file);
+                bool isHiResBoard = fn.Contains("Board_Page") || fn.Contains("Desktop");
+                int pcSize = isHiResBoard ? 2048 : 1024;
+                int androidSize = fn.Contains("Board_Page") ? 2048 : 1024;
 
                 ti.textureType = TextureImporterType.Default;
                 ti.sRGBTexture = true;
                 ti.wrapMode = TextureWrapMode.Clamp;
                 ti.filterMode = FilterMode.Trilinear;
-                ti.anisoLevel = 6;
+                ti.anisoLevel = 8;
                 ti.mipmapEnabled = true;
                 ti.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
                 ti.maxTextureSize = pcSize;
                 ti.crunchedCompression = true;
-                ti.compressionQuality = 85;
+                ti.compressionQuality = fn.Contains("Board_Page") ? 90 : 85;
 
                 TextureImporterPlatformSettings android = ti.GetPlatformTextureSettings("Android");
                 android.overridden = true;
@@ -6467,139 +6468,45 @@ namespace HachimiWorld.Editor
             root.transform.position = pos;
             root.transform.rotation = Quaternion.Euler(euler);
 
-            Material matOled = CreateColorMat("Mat_WebsitePortal_Oled", "#141210", 0.05f, 0.24f);
-            Material matTabBase = CreateColorMat("Mat_WebsitePortal_TabBtn", "#36312C", 0.08f, 0.42f);
-            Material matOrangeBtn = CreateColorMat("Mat_WebsitePortal_OrangeCta", "#FF7022", 0.05f, 0.35f);
+            // Direction-B Boutique Gallery Lightbox Frame (1.60m x 0.935m outer walnut + hairline brushed brass + 1.52m x 0.855m 16:9 exhibition plate!)
+            CreatePbBox("WebPortal_WalnutFrame", root.transform, new Vector3(0f, 0f, 0.024f), new Vector3(1.60f, 0.935f, 0.042f), mats["DarkWood"], true, false);
+            CreatePbBox("WebPortal_BrassRim", root.transform, new Vector3(0f, 0f, 0.001f), new Vector3(1.545f, 0.880f, 0.006f), mats["Brass"], true, false);
 
-            // Outer walnut frame + brass inlay + deep obsidian screen backing (1.56m x 1.00m, cleanly staggered in Z, 0 Z-fighting!)
-            CreatePbBox("WebPortal_WalnutFrame", root.transform, new Vector3(0f, 0f, 0.026f), new Vector3(1.56f, 1.00f, 0.044f), mats["DarkWood"], true, false);
-            CreatePbBox("WebPortal_BrassRim", root.transform, new Vector3(0f, 0f, 0.001f), new Vector3(1.49f, 0.93f, 0.006f), mats["Brass"], true, false);
-            CreatePbBox("WebPortal_OledBack", root.transform, new Vector3(0f, 0f, -0.006f), new Vector3(1.44f, 0.88f, 0.006f), matOled, true, false);
+            GameObject plate = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            plate.name = "WebPortal_ExhibitionPlate";
+            plate.transform.SetParent(root.transform, false);
+            plate.transform.localPosition = new Vector3(0f, 0f, -0.007f);
+            plate.transform.localScale = new Vector3(1.52f, 0.855f, 1f);
+            Object.DestroyImmediate(plate.GetComponent<Collider>());
+            MeshRenderer plateMr = plate.GetComponent<MeshRenderer>();
+            plateMr.sharedMaterial = CreateScreenDisplayMat("Mat_WebsitePortal_Plate", "Assets/_HachimiWorld/Textures/Promo/Promo_Board_Page0.png");
+            plateMr.shadowCastingMode = ShadowCastingMode.Off;
 
-            // LEFT COLUMN: Real 3:2 Hachimi World App Showcase Screen (0.72m x 0.48m) framed in hairline brass
-            CreatePbBox("WebPortal_ScreenBrassRim", root.transform, new Vector3(-0.34f, 0.115f, -0.011f), new Vector3(0.736f, 0.496f, 0.004f), mats["Brass"], true, false);
-            GameObject appScreen = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            appScreen.name = "WebPortal_AppScreen";
-            appScreen.transform.SetParent(root.transform, false);
-            appScreen.transform.localPosition = new Vector3(-0.34f, 0.115f, -0.016f);
-            appScreen.transform.localScale = new Vector3(0.72f, 0.48f, 1f);
-            Object.DestroyImmediate(appScreen.GetComponent<Collider>());
-            MeshRenderer screenMr = appScreen.GetComponent<MeshRenderer>();
-            screenMr.sharedMaterial = CreateScreenDisplayMat("Mat_WebsitePortal_AppScreen", "Assets/_HachimiWorld/Textures/Promo/Promo_Desktop_Home.jpg");
-            screenMr.shadowCastingMode = ShadowCastingMode.Off;
-
-            CreateEditorialText("WebPortal_ScreenCaption", root.transform,
-                new Vector3(-0.34f, -0.172f, -0.016f), Vector3.zero,
-                "基米天堂客户端实机画面  ·  点击下方标签切换介绍", 0.72f, 0.056f, HexColor("#D9C5A3"), Color.clear,
-                TextAnchor.MiddleCenter, 10, 17, FontStyle.Normal, 480f);
-
-            // RIGHT COLUMN: High-contrast 3-second scannable intro + compact QR + vibrant orange copy CTA
-            GameObject canvasObj = new GameObject("WebPortal_Canvas");
-            canvasObj.transform.SetParent(root.transform, false);
-            canvasObj.transform.localPosition = new Vector3(0.365f, 0.075f, -0.016f);
-            Canvas canvas = canvasObj.AddComponent<Canvas>();
+            // Minimal Copyable URL Toast (hidden at rest so the board stays 100% pure museum print art; reveals on CTA click!)
+            GameObject toastCanvasObj = new GameObject("WebPortal_CopyToast");
+            toastCanvasObj.transform.SetParent(root.transform, false);
+            toastCanvasObj.transform.localPosition = new Vector3(0.383f, -0.233f, -0.015f);
+            Canvas canvas = toastCanvasObj.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
-            canvasObj.AddComponent<GraphicRaycaster>();
-            canvasObj.AddComponent<VRCUiShape>();
+            toastCanvasObj.AddComponent<GraphicRaycaster>();
+            toastCanvasObj.AddComponent<VRCUiShape>();
 
-            RectTransform cRect = canvasObj.GetComponent<RectTransform>();
-            cRect.sizeDelta = new Vector2(660f, 590f);
+            RectTransform cRect = toastCanvasObj.GetComponent<RectTransform>();
+            cRect.sizeDelta = new Vector2(460f, 110f);
             cRect.localScale = Vector3.one * 0.001f;
+
+            Image toastBg = toastCanvasObj.AddComponent<Image>();
+            toastBg.color = new Color(0.11f, 0.10f, 0.09f, 0.96f);
 
             Font brandFont = LoadBrandEditorialFont();
 
-            // 1. Top Eyebrow
-            GameObject eyeObj = new GameObject("Eyebrow");
-            eyeObj.transform.SetParent(canvasObj.transform, false);
-            Text eyeTxt = eyeObj.AddComponent<Text>();
-            eyeTxt.text = "01 / 03  ·  什么是基米天堂";
-            eyeTxt.font = brandFont;
-            eyeTxt.fontSize = 24;
-            eyeTxt.fontStyle = FontStyle.Bold;
-            eyeTxt.alignment = TextAnchor.MiddleLeft;
-            eyeTxt.color = HexColor("#FF8C3B");
-            RectTransform eyeR = eyeObj.GetComponent<RectTransform>();
-            eyeR.anchorMin = new Vector2(0.02f, 0.87f);
-            eyeR.anchorMax = new Vector2(0.98f, 0.98f);
-            eyeR.offsetMin = eyeR.offsetMax = Vector2.zero;
-
-            // 2. Main Headline
-            GameObject headObj = new GameObject("Headline");
-            headObj.transform.SetParent(canvasObj.transform, false);
-            Text headTxt = headObj.AddComponent<Text>();
-            headTxt.text = "开源免费的哈基米音乐社区";
-            headTxt.font = brandFont;
-            headTxt.fontSize = 42;
-            headTxt.fontStyle = FontStyle.Bold;
-            headTxt.alignment = TextAnchor.MiddleLeft;
-            headTxt.color = HexColor("#FAF5EC");
-            RectTransform headR = headObj.GetComponent<RectTransform>();
-            headR.anchorMin = new Vector2(0.02f, 0.71f);
-            headR.anchorMax = new Vector2(0.98f, 0.87f);
-            headR.offsetMin = headR.offsetMax = Vector2.zero;
-
-            // 3. Clear 2-Line Body Copy
-            GameObject bodyObj = new GameObject("BodyCopy");
-            bodyObj.transform.SetParent(canvasObj.transform, false);
-            Text bodyTxt = bodyObj.AddComponent<Text>();
-            bodyTxt.text = "眼前黑胶墙的每首歌，都实时同步自基米天堂曲库\n海量社区二创 · 同步滚动歌词 · 关联原曲 · 永久无广告";
-            bodyTxt.font = brandFont;
-            bodyTxt.fontSize = 22;
-            bodyTxt.lineSpacing = 1.25f;
-            bodyTxt.alignment = TextAnchor.MiddleLeft;
-            bodyTxt.color = HexColor("#ECE4D8");
-            RectTransform bodyR = bodyObj.GetComponent<RectTransform>();
-            bodyR.anchorMin = new Vector2(0.02f, 0.48f);
-            bodyR.anchorMax = new Vector2(0.98f, 0.70f);
-            bodyR.offsetMin = bodyR.offsetMax = Vector2.zero;
-
-            // 4. Feature Pill Bar
-            GameObject badgeBgObj = new GameObject("BadgeStrip");
-            badgeBgObj.transform.SetParent(canvasObj.transform, false);
-            Image badgeBg = badgeBgObj.AddComponent<Image>();
-            badgeBg.color = HexColor("#23201B");
-            RectTransform badgeBgR = badgeBgObj.GetComponent<RectTransform>();
-            badgeBgR.anchorMin = new Vector2(0.02f, 0.35f);
-            badgeBgR.anchorMax = new Vector2(0.98f, 0.46f);
-            badgeBgR.offsetMin = badgeBgR.offsetMax = Vector2.zero;
-
-            GameObject badgeTxtObj = new GameObject("BadgeText");
-            badgeTxtObj.transform.SetParent(badgeBgObj.transform, false);
-            Text badgeTxt = badgeTxtObj.AddComponent<Text>();
-            badgeTxt.text = "免费无广告   |   实时同步曲库   |   社区为爱发电";
-            badgeTxt.font = brandFont;
-            badgeTxt.fontSize = 20;
-            badgeTxt.fontStyle = FontStyle.Bold;
-            badgeTxt.alignment = TextAnchor.MiddleCenter;
-            badgeTxt.color = HexColor("#A8D65E");
-            RectTransform badgeTxtR = badgeTxtObj.GetComponent<RectTransform>();
-            badgeTxtR.anchorMin = Vector2.zero;
-            badgeTxtR.anchorMax = Vector2.one;
-            badgeTxtR.offsetMin = badgeTxtR.offsetMax = Vector2.zero;
-
-            // 5. Compact Scannable QR on lower-left of right column
-            GameObject qrQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            qrQuad.name = "WebPortal_QrQuad";
-            qrQuad.transform.SetParent(root.transform, false);
-            qrQuad.transform.localPosition = new Vector3(0.135f, -0.102f, -0.016f);
-            qrQuad.transform.localScale = new Vector3(0.175f, 0.175f, 1f);
-            Object.DestroyImmediate(qrQuad.GetComponent<Collider>());
-            qrQuad.GetComponent<MeshRenderer>().sharedMaterial = mats["WebsiteQr"];
-            qrQuad.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-
-            CreateEditorialText("WebPortal_QrCaption", root.transform,
-                new Vector3(0.135f, -0.210f, -0.016f), Vector3.zero,
-                "扫码装 App / 逛官网", 0.21f, 0.042f, HexColor("#E8C478"), Color.clear,
-                TextAnchor.MiddleCenter, 9, 15, FontStyle.Bold, 540f);
-
-            // 6. Selectable URL InputField on lower-right of right column
             GameObject inObj = new GameObject("WebPortal_UrlInput");
-            inObj.transform.SetParent(canvasObj.transform, false);
+            inObj.transform.SetParent(toastCanvasObj.transform, false);
             Image inBg = inObj.AddComponent<Image>();
-            inBg.color = HexColor("#26221C");
+            inBg.color = HexColor("#24201B");
             RectTransform inR = inObj.GetComponent<RectTransform>();
-            inR.anchorMin = new Vector2(0.32f, 0.18f);
-            inR.anchorMax = new Vector2(0.98f, 0.31f);
+            inR.anchorMin = new Vector2(0.04f, 0.44f);
+            inR.anchorMax = new Vector2(0.96f, 0.90f);
             inR.offsetMin = inR.offsetMax = Vector2.zero;
 
             GameObject inTxtObj = new GameObject("Text");
@@ -6607,121 +6514,88 @@ namespace HachimiWorld.Editor
             Text inTxt = inTxtObj.AddComponent<Text>();
             inTxt.text = "https://hachimi.world";
             inTxt.font = brandFont;
-            inTxt.fontSize = 26;
+            inTxt.fontSize = 24;
             inTxt.fontStyle = FontStyle.Bold;
-            inTxt.alignment = TextAnchor.MiddleLeft;
+            inTxt.alignment = TextAnchor.MiddleCenter;
             inTxt.supportRichText = false;
             inTxt.color = HexColor("#FF9952");
             RectTransform inTxtR = inTxtObj.GetComponent<RectTransform>();
             inTxtR.anchorMin = Vector2.zero;
             inTxtR.anchorMax = Vector2.one;
-            inTxtR.offsetMin = new Vector2(14f, 4f);
-            inTxtR.offsetMax = new Vector2(-10f, -4f);
+            inTxtR.offsetMin = inTxtR.offsetMax = Vector2.zero;
 
             InputField urlField = inObj.AddComponent<InputField>();
             urlField.textComponent = inTxt;
             urlField.text = "https://hachimi.world";
             urlField.readOnly = true;
 
-            // Hint text at very bottom-right
-            GameObject hintObj = new GameObject("WebPortal_HintText");
-            hintObj.transform.SetParent(canvasObj.transform, false);
+            GameObject hintObj = new GameObject("ToastHint");
+            hintObj.transform.SetParent(toastCanvasObj.transform, false);
             Text hintTxt = hintObj.AddComponent<Text>();
-            hintTxt.text = "PC 玩家点上方橙色按钮，按 Ctrl+C 复制打开";
+            hintTxt.text = "已选中网址，按 Ctrl+C 复制后在浏览器打开";
             hintTxt.font = brandFont;
             hintTxt.fontSize = 18;
-            hintTxt.alignment = TextAnchor.MiddleLeft;
-            hintTxt.color = HexColor("#C7BFB2");
+            hintTxt.alignment = TextAnchor.MiddleCenter;
+            hintTxt.color = HexColor("#A8D65E");
             RectTransform hintR = hintObj.GetComponent<RectTransform>();
-            hintR.anchorMin = new Vector2(0.32f, 0.00f);
-            hintR.anchorMax = new Vector2(0.98f, 0.07f);
+            hintR.anchorMin = new Vector2(0.04f, 0.06f);
+            hintR.anchorMax = new Vector2(0.96f, 0.40f);
             hintR.offsetMin = hintR.offsetMax = Vector2.zero;
+
+            toastCanvasObj.SetActive(false);
 
             AudioSource clickSrc = root.AddComponent<AudioSource>();
             clickSrc.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_HachimiWorld/Audio/SFX/Sfx_ButtonClick.wav");
             clickSrc.playOnAwake = false;
             clickSrc.spatialBlend = 0.85f;
-            clickSrc.volume = 0.42f;
+            clickSrc.volume = 0.38f;
 
             WebsitePortalPanel portalCtrl = root.AddUdonSharpComponent<WebsitePortalPanel>();
 
-            // Vibrant Orange CTA Button right under the URL field (high contrast, unmistakably clickable!)
-            GameObject selBtn = new GameObject("Btn_WebPortal_SelectUrl");
-            selBtn.transform.SetParent(root.transform, false);
-            selBtn.transform.localPosition = new Vector3(0.465f, -0.140f, -0.021f);
-            CreatePbBox("WebPortalBtn_Orange", selBtn.transform, Vector3.zero, new Vector3(0.43f, 0.064f, 0.014f), matOrangeBtn, false, false);
-            BoxCollider selCol = selBtn.AddComponent<BoxCollider>();
-            selCol.size = new Vector3(0.44f, 0.072f, 0.032f);
-            CreateEditorialText("WebPortalBtn_Label", selBtn.transform,
-                new Vector3(0f, 0f, -0.011f), Vector3.zero,
-                "选中官网链接（Ctrl+C 复制）", 0.41f, 0.056f, HexColor("#FFFBF4"), Color.clear,
-                TextAnchor.MiddleCenter, 12, 21, FontStyle.Bold, 560f);
-            SimpleInteractButton sib = selBtn.AddUdonSharpComponent<SimpleInteractButton>();
-            SerializedObject soSib = new SerializedObject(sib);
-            soSib.FindProperty("targetBehaviour").objectReferenceValue = portalCtrl;
-            soSib.FindProperty("eventName").stringValue = "SelectUrlForCopy";
-            soSib.FindProperty("clickAudio").objectReferenceValue = clickSrc;
-            soSib.ApplyModifiedPropertiesWithoutUndo();
-            UdonSharpEditorUtility.CopyProxyToUdon(sib);
-
-            // BOTTOM 3-TAB BAR (3 tactile interactive tabs switching App screenshot + 3-second intro copy!)
-            string[] tabLabels = { "① 什么是基米天堂", "② 全平台 App", "③ 开源共建" };
-            string[] tabEvents = { "ShowPage0", "ShowPage1", "ShowPage2" };
-            float[] tabXs = { -0.45f, 0.00f, 0.45f };
-            Renderer[] tabRenderers = new Renderer[3];
-
-            for (int t = 0; t < 3; t++)
+            // Invisible precision BoxCollider hotspots aligned 1:1 to the 1.52m x 0.855m printed plate!
+            var hotspots = new (string name, Vector3 lPos, Vector3 size, string ev, string interactTxt)[]
             {
-                GameObject tabObj = new GameObject($"Btn_WebPortal_Tab{t}");
-                tabObj.transform.SetParent(root.transform, false);
-                tabObj.transform.localPosition = new Vector3(tabXs[t], -0.345f, -0.022f);
+                ("Btn_WebPortal_Tab0",      new Vector3(-0.2969f, -0.3540f, -0.014f), new Vector3(0.285f, 0.080f, 0.028f), "ShowPage0",        "查看：什么是基米天堂"),
+                ("Btn_WebPortal_Tab1",      new Vector3( 0.0000f, -0.3540f, -0.014f), new Vector3(0.245f, 0.080f, 0.028f), "ShowPage1",        "查看：全平台 App"),
+                ("Btn_WebPortal_Tab2",      new Vector3( 0.2969f, -0.3540f, -0.014f), new Vector3(0.245f, 0.080f, 0.028f), "ShowPage2",        "查看：开源共建"),
+                ("Btn_WebPortal_SelectUrl", new Vector3( 0.3829f, -0.1558f, -0.014f), new Vector3(0.335f, 0.068f, 0.028f), "SelectUrlForCopy", "复制官网 hachimi.world"),
+            };
 
-                GameObject tabMesh = CreatePbBox($"WebPortalTab_Mesh{t}", tabObj.transform, Vector3.zero, new Vector3(0.42f, 0.092f, 0.016f), matTabBase, false, false);
-                tabRenderers[t] = tabMesh.GetComponent<Renderer>();
+            foreach (var h in hotspots)
+            {
+                GameObject hs = new GameObject(h.name);
+                hs.transform.SetParent(root.transform, false);
+                hs.transform.localPosition = h.lPos;
+                BoxCollider col = hs.AddComponent<BoxCollider>();
+                col.isTrigger = true;
+                col.size = h.size;
 
-                BoxCollider tabCol = tabObj.AddComponent<BoxCollider>();
-                tabCol.size = new Vector3(0.43f, 0.10f, 0.036f);
-
-                CreateEditorialText($"WebPortalTab_Label{t}", tabObj.transform,
-                    new Vector3(0f, 0f, -0.012f), Vector3.zero,
-                    tabLabels[t], 0.39f, 0.076f, HexColor("#FFFBF4"), Color.clear,
-                    TextAnchor.MiddleCenter, 14, 24, FontStyle.Bold, 520f);
-
-                SimpleInteractButton tabSib = tabObj.AddUdonSharpComponent<SimpleInteractButton>();
-                SerializedObject soTab = new SerializedObject(tabSib);
-                soTab.FindProperty("targetBehaviour").objectReferenceValue = portalCtrl;
-                soTab.FindProperty("eventName").stringValue = tabEvents[t];
-                soTab.FindProperty("clickAudio").objectReferenceValue = clickSrc;
-                soTab.ApplyModifiedPropertiesWithoutUndo();
-                UdonSharpEditorUtility.CopyProxyToUdon(tabSib);
+                SimpleInteractButton sib = hs.AddUdonSharpComponent<SimpleInteractButton>();
+                sib.InteractionText = h.interactTxt;
+                SerializedObject soSib = new SerializedObject(sib);
+                soSib.FindProperty("targetBehaviour").objectReferenceValue = portalCtrl;
+                soSib.FindProperty("eventName").stringValue = h.ev;
+                soSib.FindProperty("clickAudio").objectReferenceValue = clickSrc;
+                soSib.ApplyModifiedPropertiesWithoutUndo();
+                UdonSharpEditorUtility.CopyProxyToUdon(sib);
             }
 
-            // Wire WebsitePortalPanel fields + 3 real Desktop App screenshot textures
-            Texture2D texPage0 = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_HachimiWorld/Textures/Promo/Promo_Desktop_Home.jpg");
-            Texture2D texPage1 = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_HachimiWorld/Textures/Promo/Promo_Desktop_Player.jpg");
-            Texture2D texPage2 = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_HachimiWorld/Textures/Promo/Promo_Desktop_Square.jpg");
+            Texture2D tex0 = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_HachimiWorld/Textures/Promo/Promo_Board_Page0.png");
+            Texture2D tex1 = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_HachimiWorld/Textures/Promo/Promo_Board_Page1.png");
+            Texture2D tex2 = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_HachimiWorld/Textures/Promo/Promo_Board_Page2.png");
 
             SerializedObject soPortal = new SerializedObject(portalCtrl);
+            soPortal.FindProperty("plateRenderer").objectReferenceValue = plateMr;
+            SerializedProperty arr = soPortal.FindProperty("plateTextures");
+            arr.arraySize = 3;
+            arr.GetArrayElementAtIndex(0).objectReferenceValue = tex0;
+            arr.GetArrayElementAtIndex(1).objectReferenceValue = tex1;
+            arr.GetArrayElementAtIndex(2).objectReferenceValue = tex2;
+            soPortal.FindProperty("copyToastRoot").objectReferenceValue = toastCanvasObj;
             soPortal.FindProperty("urlField").objectReferenceValue = urlField;
-            soPortal.FindProperty("hintText").objectReferenceValue = hintTxt;
+            soPortal.FindProperty("toastText").objectReferenceValue = hintTxt;
             soPortal.FindProperty("clickAudio").objectReferenceValue = clickSrc;
             soPortal.FindProperty("websiteUrl").stringValue = "https://hachimi.world";
-            soPortal.FindProperty("screenshotRenderer").objectReferenceValue = screenMr;
-            soPortal.FindProperty("eyebrowText").objectReferenceValue = eyeTxt;
-            soPortal.FindProperty("headlineText").objectReferenceValue = headTxt;
-            soPortal.FindProperty("bodyText").objectReferenceValue = bodyTxt;
-            soPortal.FindProperty("badgeText").objectReferenceValue = badgeTxt;
-
-            SerializedProperty texArr = soPortal.FindProperty("pageTextures");
-            texArr.arraySize = 3;
-            texArr.GetArrayElementAtIndex(0).objectReferenceValue = texPage0;
-            texArr.GetArrayElementAtIndex(1).objectReferenceValue = texPage1;
-            texArr.GetArrayElementAtIndex(2).objectReferenceValue = texPage2;
-
-            SerializedProperty tabArr = soPortal.FindProperty("tabButtonRenderers");
-            tabArr.arraySize = 3;
-            for (int t = 0; t < 3; t++) tabArr.GetArrayElementAtIndex(t).objectReferenceValue = tabRenderers[t];
-
             soPortal.ApplyModifiedPropertiesWithoutUndo();
             UdonSharpEditorUtility.CopyProxyToUdon(portalCtrl);
         }
@@ -6974,7 +6848,7 @@ namespace HachimiWorld.Editor
             GameObject oldPortal = GameObject.Find("Entrance_WebsitePortal");
             Transform decorParent = oldPortal != null ? oldPortal.transform.parent : null;
             if (oldPortal != null) Object.DestroyImmediate(oldPortal);
-            SetupWebsitePortalPlaque(decorParent, new Vector3(-4.10f, 1.48f, -4.952f), new Vector3(0f, 180f, 0f), mats);
+            SetupWebsitePortalPlaque(decorParent, new Vector3(-4.06f, 1.50f, -4.952f), new Vector3(0f, 180f, 0f), mats);
 
             // 2. Replace Bar_WebsiteQrCard in-place with upgraded App download hook
             GameObject oldBarQr = GameObject.Find("Bar_WebsiteQrCard");
