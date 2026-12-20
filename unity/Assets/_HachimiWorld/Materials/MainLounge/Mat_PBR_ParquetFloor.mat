@@ -70,7 +70,7 @@ Material:
     - _DstBlend: 0
     - _EnableGeometricSpecularAA: 1
     - _GlossMapScale: 1
-    - _Glossiness: 0.52
+    - _Glossiness: 0.64
     - _GlossyReflections: 1
     - _LightmapType: 0
     - _Metallic: 0.05

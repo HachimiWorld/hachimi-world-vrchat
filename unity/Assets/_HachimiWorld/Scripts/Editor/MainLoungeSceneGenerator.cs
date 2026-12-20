@@ -135,6 +135,265 @@ namespace HachimiWorld.Editor
             RunFullPipeline(mode);
         }
 
+        private static void ApplyV1RealismUpgradePatch()
+        {
+            // 1. Configure importers for new v1 upgrade textures & CC0 normal maps
+            string firRgbaPath = "Assets/_HachimiWorld/Textures/PBR/v1_upgrade/Tex_PolyHaven_FirTwigs_RGBA.png";
+            string firNormPath = "Assets/_HachimiWorld/Textures/PBR/v1_upgrade/Tex_PolyHaven_FirTwigs_Normal.jpg";
+            string barkDiffPath = "Assets/_HachimiWorld/Textures/PBR/v1_upgrade/Tex_PolyHaven_FirBark_Diff.jpg";
+            string barkNormPath = "Assets/_HachimiWorld/Textures/PBR/v1_upgrade/Tex_PolyHaven_FirBark_Normal.jpg";
+            string plaidPath = "Assets/_HachimiWorld/Textures/PBR/v1_upgrade/Tex_SofaBlanket_Plaid.jpg";
+
+            TextureImporter firTi = AssetImporter.GetAtPath(firRgbaPath) as TextureImporter;
+            if (firTi != null)
+            {
+                firTi.alphaIsTransparency = true;
+                firTi.mipmapEnabled = true;
+                firTi.maxTextureSize = 1024;
+                firTi.SaveAndReimport();
+            }
+            foreach (string np in new[] { firNormPath, barkNormPath })
+            {
+                TextureImporter nti = AssetImporter.GetAtPath(np) as TextureImporter;
+                if (nti != null && nti.textureType != TextureImporterType.NormalMap)
+                {
+                    nti.textureType = TextureImporterType.NormalMap;
+                    nti.maxTextureSize = 1024;
+                    nti.SaveAndReimport();
+                }
+            }
+            string[] newCc0Ids = { "modern_arm_chair_01", "ClassicNightstand_01", "television_02", "chess_set", "Camera_01", "concrete_cat_statue", "horse_statue_01" };
+            foreach (string cid in newCc0Ids)
+            {
+                string texFolder = $"Assets/_HachimiWorld/Models/CC0/{cid}/textures";
+                if (!Directory.Exists(Path.GetFullPath(texFolder))) continue;
+                foreach (string f in Directory.GetFiles(Path.GetFullPath(texFolder)))
+                {
+                    string fn = Path.GetFileName(f).ToLowerInvariant();
+                    if (!fn.EndsWith(".jpg") && !fn.EndsWith(".png")) continue;
+                    string rel = $"{texFolder}/{Path.GetFileName(f)}";
+                    TextureImporter cti = AssetImporter.GetAtPath(rel) as TextureImporter;
+                    if (cti != null)
+                    {
+                        bool dirty = false;
+                        if (fn.Contains("_nor_") && cti.textureType != TextureImporterType.NormalMap)
+                        {
+                            cti.textureType = TextureImporterType.NormalMap;
+                            dirty = true;
+                        }
+                        if (cti.maxTextureSize > 1024)
+                        {
+                            cti.maxTextureSize = 1024;
+                            dirty = true;
+                        }
+                        if (dirty) cti.SaveAndReimport();
+                    }
+                }
+            }
+
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+            // 2. Upgrade Christmas Tree materials to real Poly Haven scanned fir twigs (RGBA alpha cutout + normal) & fir bark!
+            Material pineMat = AssetDatabase.LoadAssetAtPath<Material>($"{MatDir}/Mat_Christmas_PineBoughCutout.mat");
+            Texture2D firRgbaTex = AssetDatabase.LoadAssetAtPath<Texture2D>(firRgbaPath);
+            Texture2D firNormTex = AssetDatabase.LoadAssetAtPath<Texture2D>(firNormPath);
+            if (pineMat != null && firRgbaTex != null)
+            {
+                pineMat.mainTexture = firRgbaTex;
+                pineMat.SetColor("_Color", Color.white);
+                pineMat.SetFloat("_Cutoff", 0.34f);
+                if (firNormTex != null && pineMat.HasProperty("_BumpMap"))
+                {
+                    pineMat.SetTexture("_BumpMap", firNormTex);
+                    pineMat.EnableKeyword("_NORMALMAP");
+                    if (pineMat.HasProperty("_BumpScale")) pineMat.SetFloat("_BumpScale", 0.85f);
+                }
+                EditorUtility.SetDirty(pineMat);
+            }
+            Material firBarkMat = CreatePbrMat("Mat_Christmas_FirBark", barkDiffPath, barkNormPath, null, "#D4C6B8", 0.0f, 0.14f, new Vector2(2f, 4f));
+            GameObject xmasObj = GameObject.Find("Lounge_ChristmasTree");
+            if (xmasObj != null)
+            {
+                Transform boughsTf = xmasObj.transform.Find("Tree_PineBoughs");
+                if (boughsTf != null && pineMat != null)
+                {
+                    Renderer br = boughsTf.GetComponent<Renderer>();
+                    if (br != null) br.sharedMaterial = pineMat;
+                }
+                Transform trunkTf = xmasObj.transform.Find("Tree_Trunk");
+                if (trunkTf != null && firBarkMat != null)
+                {
+                    Renderer tr = trunkTf.GetComponent<Renderer>();
+                    if (tr != null) tr.sharedMaterial = firBarkMat;
+                }
+            }
+
+            // 3. Apply woven tartan plaid wool material to Blender Cloth-simulated Sofa Blankets!
+            Material plaidMat = CreatePbrMat("Mat_SofaBlanket_Plaid", plaidPath, null, null, "#FFFFFF", 0.0f, 0.08f, new Vector2(1.4f, 1.4f));
+            foreach (string bName in new[] { "Lounge_SofaThrowBlanket", "Loft_SofaThrowBlanket" })
+            {
+                GameObject bo = GameObject.Find(bName);
+                if (bo != null)
+                {
+                    foreach (Renderer r in bo.GetComponentsInChildren<Renderer>(true))
+                    {
+                        r.sharedMaterial = plaidMat;
+                        EditorUtility.SetDirty(r);
+                    }
+                }
+            }
+
+            // 4. Upgrade Whisky Glass & Amber Liquid to custom Quest-safe HachimiWorld/WhiskyGlass Fresnel shader!
+            Shader whiskyShader = Shader.Find("HachimiWorld/WhiskyGlass");
+            if (whiskyShader != null)
+            {
+                Material whiskyAmberMat = AssetDatabase.LoadAssetAtPath<Material>($"{MatDir}/Mat_WhiskeyAmber.mat");
+                if (whiskyAmberMat != null)
+                {
+                    whiskyAmberMat.shader = whiskyShader;
+                    whiskyAmberMat.SetColor("_BaseColor", new Color(0.86f, 0.43f, 0.07f, 0.62f));
+                    whiskyAmberMat.SetColor("_RimColor", new Color(1.0f, 0.90f, 0.72f, 1.0f));
+                    whiskyAmberMat.SetFloat("_FresnelPower", 2.6f);
+                    whiskyAmberMat.SetFloat("_RimStrength", 1.35f);
+                    whiskyAmberMat.SetFloat("_GlowStrength", 0.36f);
+                    EditorUtility.SetDirty(whiskyAmberMat);
+                }
+                Material clearGlassMat = CreateOrLoadShaderMat("Mat_WhiskyGlass_Crystal", whiskyShader);
+                clearGlassMat.SetColor("_BaseColor", new Color(0.86f, 0.90f, 0.94f, 0.18f));
+                clearGlassMat.SetColor("_RimColor", new Color(1.0f, 0.96f, 0.88f, 1.0f));
+                clearGlassMat.SetFloat("_FresnelPower", 2.9f);
+                clearGlassMat.SetFloat("_RimStrength", 1.45f);
+                clearGlassMat.SetFloat("_GlowStrength", 0.08f);
+                EditorUtility.SetDirty(clearGlassMat);
+
+                foreach (string wName in new[] { "BarDrink_Whiskey_00", "BarDrink_Whiskey_01" })
+                {
+                    GameObject wo = GameObject.Find(wName);
+                    if (wo == null) continue;
+                    foreach (Renderer r in wo.GetComponentsInChildren<Renderer>(true))
+                    {
+                        string rn = r.gameObject.name.ToLowerInvariant();
+                        if (rn.Contains("glass") || rn.Contains("tumbler") || rn.Contains("cup"))
+                        {
+                            r.sharedMaterial = clearGlassMat;
+                            EditorUtility.SetDirty(r);
+                        }
+                    }
+                }
+            }
+
+            // 5. Cinema Floor Sheen + Cold-Blue Snowy Window Moonlight Gobo Pool (Poll33 contrast, 0 realtime lights!)
+            Material floorMat = AssetDatabase.LoadAssetAtPath<Material>($"{MatDir}/Mat_PBR_ParquetFloor.mat");
+            if (floorMat != null)
+            {
+                if (floorMat.HasProperty("_Glossiness")) floorMat.SetFloat("_Glossiness", 0.64f);
+                EditorUtility.SetDirty(floorMat);
+            }
+            GameObject lightingRoot = GameObject.Find("07_Lighting_And_Effects");
+            if (lightingRoot != null)
+            {
+                Transform oldGobo = lightingRoot.transform.Find("Lighting_WestWindowMoonlightGobo");
+                if (oldGobo != null) Object.DestroyImmediate(oldGobo.gameObject);
+                Shader goboShader = Shader.Find("HachimiWorld/MoonlightWindowGobo");
+                if (goboShader != null)
+                {
+                    Material goboMat = CreateOrLoadShaderMat("Mat_WestWindow_MoonlightGobo", goboShader);
+                    goboMat.SetColor("_Color", new Color(0.38f, 0.66f, 1.0f, 0.28f));
+                    goboMat.SetFloat("_PaneCols", 3f);
+                    goboMat.SetFloat("_PaneRows", 2f);
+                    goboMat.SetFloat("_MullionWidth", 0.06f);
+                    goboMat.SetFloat("_Feather", 0.20f);
+                    EditorUtility.SetDirty(goboMat);
+
+                    GameObject gobo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    gobo.name = "Lighting_WestWindowMoonlightGobo";
+                    gobo.transform.SetParent(lightingRoot.transform, false);
+                    gobo.transform.position = new Vector3(-5.15f, 0.028f, -1.25f);
+                    gobo.transform.rotation = Quaternion.Euler(90f, 90f, 0f);
+                    gobo.transform.localScale = new Vector3(4.20f, 3.10f, 1f);
+                    Object.DestroyImmediate(gobo.GetComponent<Collider>());
+                    MeshRenderer gmr = gobo.GetComponent<MeshRenderer>();
+                    gmr.sharedMaterial = goboMat;
+                    gmr.shadowCastingMode = ShadowCastingMode.Off;
+                    gmr.receiveShadows = false;
+                }
+            }
+
+            // 6. Upgrade Lounge ArmChair & Loft Nightstand + Add 4 New Poly Haven Scanned Hero Storytelling Props!
+            GameObject loungeRoot = GameObject.Find("04_WindowLounge_And_Mirror");
+            GameObject loftRoot = GameObject.Find("05_SleepingLoft_Sanctuary");
+            if (loungeRoot != null)
+            {
+                // Replace Lounge_CC0_ArmChair with Poly Haven modern_arm_chair_01 (Mid-Century slatted wood armchair!)
+                Transform oldArm = loungeRoot.transform.Find("Lounge_CC0_ArmChair");
+                if (oldArm != null) Object.DestroyImmediate(oldArm.gameObject);
+                SpawnCC0Auto("modern_arm_chair_01", "Lounge_CC0_ArmChair", loungeRoot.transform,
+                    new Vector3(-3.35f, 0.024f, -0.95f), Quaternion.Euler(0f, 18f, 0f), Vector3.one * 0.88f, true, true);
+
+                // Cleanly place 4 new Poly Haven real scanned storytelling props on wide-open West_SillBench bays (Y=0.420m)!
+                foreach (string n in new[] { "WindowSill_VintageCamera", "WindowSill_CatStatue", "WindowSill_HorseStatue", "WindowSill_VintageCRT_TV" })
+                {
+                    Transform prev = loungeRoot.transform.Find(n);
+                    if (prev != null) Object.DestroyImmediate(prev.gameObject);
+                }
+                SpawnCC0Auto("Camera_01", "WindowSill_VintageCamera", loungeRoot.transform,
+                    new Vector3(-6.78f, 0.420f, -1.36f), Quaternion.Euler(0f, 72f, 0f), Vector3.one * 0.95f, true, false);
+                SpawnCC0Auto("concrete_cat_statue", "WindowSill_CatStatue", loungeRoot.transform,
+                    new Vector3(-6.78f, 0.420f, 0.46f), Quaternion.Euler(0f, 102f, 0f), Vector3.one * 0.88f, true, false);
+                SpawnCC0Auto("horse_statue_01", "WindowSill_HorseStatue", loungeRoot.transform,
+                    new Vector3(-6.78f, 0.420f, 2.74f), Quaternion.Euler(0f, 110f, 0f), Vector3.one * 1.05f, true, false);
+                SpawnCC0Auto("television_02", "WindowSill_VintageCRT_TV", loungeRoot.transform,
+                    new Vector3(-6.88f, 0.420f, -2.56f), Quaternion.Euler(0f, 96f, 0f), Vector3.one * 0.82f, true, true);
+            }
+            if (loftRoot != null)
+            {
+                // Replace Hero_LoftNightstand with Poly Haven ClassicNightstand_01 (exact 0.567m tabletop height so lamp & succulent stay dead-flush!)
+                Transform oldNight = loftRoot.transform.Find("Loft_SideTable");
+                if (oldNight != null) Object.DestroyImmediate(oldNight.gameObject);
+                GameObject newNight = SpawnCC0Auto("ClassicNightstand_01", "Loft_SideTable", loftRoot.transform,
+                    new Vector3(6.35f, 2.858f, -3.95f), Quaternion.Euler(0f, -90f, 0f), new Vector3(0.90f, 0.81f, 0.90f), true, false);
+                if (newNight != null) AddTightLocalBoxCollider(newNight, 0.01f);
+            }
+
+            EditorSceneManager.SaveOpenScenes();
+            AssetDatabase.SaveAssets();
+
+            // 7. Run Zero-Whitelist Hard Geometry Gate + Capture 4 High-Res Visual Verification Shots!
+            var gate = SceneGeometryAuditor.RunFullSceneAudit(true);
+            string artDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                ".gemini", "antigravity", "brain", "01b2a9b3-07bd-436c-83b7-eab632e63b97");
+            CaptureReviewShot(Path.Combine(artDir, "v1_upgrade_xmas_closeup.png"), new Vector3(-3.35f, 1.45f, 3.05f), new Vector3(-5.25f, 1.15f, 3.95f), 42f);
+            CaptureReviewShot(Path.Combine(artDir, "v1_upgrade_sofa_blanket.png"), new Vector3(-3.05f, 1.35f, -0.45f), new Vector3(-5.15f, 0.55f, 0.85f), 44f);
+            CaptureReviewShot(Path.Combine(artDir, "v1_upgrade_lounge_wide.png"), new Vector3(0.45f, 1.75f, 1.85f), new Vector3(-5.10f, 0.95f, -0.35f), 56f);
+            CaptureReviewShot(Path.Combine(artDir, "v1_upgrade_sill_props.png"), new Vector3(-4.55f, 1.18f, -1.25f), new Vector3(-6.80f, 0.62f, -1.25f), 48f);
+
+            if (!gate.Passed)
+            {
+                WriteResult($"GATE_FAIL_SUMMARY: Props={gate.PropsAudited} Clips={gate.Clips} Floats={gate.Floats} Overhangs={gate.Overhangs} Sunks={gate.Sunks} BadTilts={gate.BadTilts}");
+                foreach (string fl in gate.FailureLines) WriteResult("  FAIL: " + fl.Trim());
+                WriteResult("FAILED: V1 realism upgrade geometry gate reported issues — see failure lines above.");
+                return;
+            }
+            WriteResult($"SUCCESS: V1 Realism Upgrade applied & HARD_GEOMETRY_GATE_PASS! Props={gate.PropsAudited} Clips=0 Floats=0 Overhangs=0 Sunks=0 BadTilts=0 Tris={gate.TotalSceneTriangles}");
+        }
+
+        private static Material CreateOrLoadShaderMat(string matName, Shader shader)
+        {
+            string p = $"{MatDir}/{matName}.mat";
+            Material m = AssetDatabase.LoadAssetAtPath<Material>(p);
+            if (m == null)
+            {
+                m = new Material(shader);
+                AssetDatabase.CreateAsset(m, p);
+            }
+            else
+            {
+                m.shader = shader;
+            }
+            return m;
+        }
+
         [MenuItem("Hachimi World/Build MainLounge (Generate + Bake + Build & Test)")]
         public static void RunFromMenu()
         {
@@ -304,6 +563,11 @@ namespace HachimiWorld.Editor
                     EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
                     CaptureAuditScreenshots();
                     WriteResult("SUCCESS: Audit only done!");
+                    return;
+                }
+                if (mode == "patch_v1_realism_upgrade")
+                {
+                    ApplyV1RealismUpgradePatch();
                     return;
                 }
                 if (mode == "patch_transition_strip" || mode == "patch_transition_strip_and_build")
