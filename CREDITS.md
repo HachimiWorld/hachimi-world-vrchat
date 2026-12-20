@@ -15,6 +15,14 @@ All scanned 3D furniture, foliage, props, and 2K PBR materials below are sourced
 - **Lighting & Decor**: `desk_lamp_arm_01`, `industrial_wall_sconce`, `lantern_chandelier_01`, `vintage_oil_lamp`, `brass_candleholders`, `book_encyclopedia_set_01`, `ceramic_vase_01`, `ceramic_vase_03`, `jug_01`, `tea_set_01`, `wine_bottles_01`, `wicker_basket_01`, `throw_pillows_01`, `standing_chalkboard_01`, `standing_picture_frame_01`, `strawberry_chocolate_cake`
 - **PBR Surfaces**: `herringbone_parquet`, `dark_wood`, `terrazzo`, `plaster` (Poly Haven / AmbientCG CC0)
 
+## 3D Hero Models (Sketchfab — CC-BY / CC-BY-NC)
+
+- **[Vintage Stereo Hi-Fi Stack w/ Speakers](https://sketchfab.com/3d-models/vintage-stereo-hi-fi-stack-w-speakers-31f5862ac47b436f8db70f8aa47d2b07)** by **Glowbox 3D** — Licensed under [CC Attribution 4.0 (CC-BY)](https://creativecommons.org/licenses/by/4.0/)
+- **[Whisky Bottle & Glass](https://sketchfab.com/3d-models/whisky-bottle-glass-3d13dcda9fbd4a53a3311ebd8a6a5d30)** by **Francesco Coldesina** — Licensed under [CC Attribution 4.0 (CC-BY)](https://creativecommons.org/licenses/by/4.0/)
+- **[Whiskey and Wine Low-Poly Bottles](https://sketchfab.com/3d-models/whiskey-and-wine-low-poly-bottles-99999f032f624e8cb05651f041dbf8eb)** by **Helyeouka** — Licensed under [CC Attribution 4.0 (CC-BY)](https://creativecommons.org/licenses/by/4.0/)
+- **[Mid Century Modern Floor Lamp](https://sketchfab.com/3d-models/mid-century-modern-floor-lamp-31eea7d54bfe4127adcc422b84d1b190)** by **thebiz** — Licensed under [CC Attribution 4.0 (CC-BY)](https://creativecommons.org/licenses/by/4.0/)
+- **[Ship in a bottle](https://sketchfab.com/3d-models/ship-in-a-bottle-9ddbc5b32da94bafbfdb56e1f6be9a38)** by **Loïc Norgeot** — Licensed under [CC Attribution-NonCommercial 4.0 (CC-BY-NC)](https://creativecommons.org/licenses/by-nc/4.0/)
+
 ## Community Art & Audio
 - **Telescope Peephole Illustration**: 插画 `@W溶于水W` (community contributor)
 - **Typography**: `LXGW WenKai Lite` (SIL Open Font License 1.1)

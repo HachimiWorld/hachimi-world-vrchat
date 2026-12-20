@@ -135,6 +135,257 @@ namespace HachimiWorld.Editor
             RunFullPipeline(mode);
         }
 
+        private static GameObject SpawnSketchfabAsset(string fbxAssetPath, string objName, Transform parent,
+            Vector3 pos, Quaternion rot, Vector3 scale, bool addCollider, bool isStatic)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbxAssetPath);
+            if (prefab == null)
+            {
+                Debug.LogWarning($"[HachimiWorld] Missing Sketchfab FBX: {fbxAssetPath}");
+                return null;
+            }
+            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            inst.name = objName;
+            inst.transform.SetParent(parent, false);
+            inst.transform.position = pos;
+            inst.transform.rotation = rot;
+            inst.transform.localScale = scale;
+            if (isStatic)
+            {
+                foreach (Transform t in inst.GetComponentsInChildren<Transform>(true))
+                {
+                    GameObjectUtility.SetStaticEditorFlags(t.gameObject, RoomStaticFlags);
+                }
+            }
+            if (addCollider) AddTightLocalBoxCollider(inst, 0.015f);
+            return inst;
+        }
+
+        private static void ExtractSketchfabMaterialsAndTextures(string fbxAssetPath, string folderPath)
+        {
+            ModelImporter mi = AssetImporter.GetAtPath(fbxAssetPath) as ModelImporter;
+            if (mi == null) return;
+            string texDir = $"{folderPath}/textures";
+            string matDir = $"{folderPath}/materials";
+            EnsureDir(texDir);
+            EnsureDir(matDir);
+
+            mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+            mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
+            mi.ExtractTextures(texDir);
+            mi.SaveAndReimport();
+
+            // Extract embedded materials so we can safely tune glass/emission/roughness in Unity!
+            UnityEngine.Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(fbxAssetPath);
+            bool remapped = false;
+            foreach (UnityEngine.Object sub in subAssets)
+            {
+                if (sub is Material mat)
+                {
+                    string safeName = string.Join("_", mat.name.Split(Path.GetInvalidFileNameChars())).Trim();
+                    if (string.IsNullOrEmpty(safeName)) safeName = "SF_Mat";
+                    string dstMat = $"{matDir}/{safeName}.mat";
+                    Material existing = AssetDatabase.LoadAssetAtPath<Material>(dstMat);
+                    if (existing == null)
+                    {
+                        Material copy = new Material(mat);
+                        AssetDatabase.CreateAsset(copy, dstMat);
+                        existing = copy;
+                    }
+                    mi.AddRemap(new AssetImporter.SourceAssetIdentifier(mat), existing);
+                    remapped = true;
+                }
+            }
+            if (remapped) mi.SaveAndReimport();
+
+            // Clamp extracted textures to max 1024px for Quest budget
+            if (Directory.Exists(Path.GetFullPath(texDir)))
+            {
+                foreach (string f in Directory.GetFiles(Path.GetFullPath(texDir)))
+                {
+                    string fn = Path.GetFileName(f).ToLowerInvariant();
+                    if (!fn.EndsWith(".png") && !fn.EndsWith(".jpg")) continue;
+                    string rel = $"{texDir}/{Path.GetFileName(f)}";
+                    TextureImporter ti = AssetImporter.GetAtPath(rel) as TextureImporter;
+                    if (ti != null && ti.maxTextureSize > 1024)
+                    {
+                        ti.maxTextureSize = 1024;
+                        ti.SaveAndReimport();
+                    }
+                }
+            }
+        }
+
+        private static void ApplyV1SketchfabWave2Patch()
+        {
+            string sfRoot = "Assets/_HachimiWorld/Models/Sketchfab";
+            string spkFbx = $"{sfRoot}/hifi_stack/SF_HiFiSpeaker_Single.fbx";
+            string whiskyFbx = $"{sfRoot}/whisky_set/SF_whisky_set.fbx";
+            string bottlesFbx = $"{sfRoot}/bar_bottles/SF_bar_bottles.fbx";
+            string lampFbx = $"{sfRoot}/floor_lamp/SF_floor_lamp.fbx";
+            string shipFbx = $"{sfRoot}/ship_bottle/SF_ship_bottle.fbx";
+
+            ExtractSketchfabMaterialsAndTextures(spkFbx, $"{sfRoot}/hifi_stack");
+            ExtractSketchfabMaterialsAndTextures(whiskyFbx, $"{sfRoot}/whisky_set");
+            ExtractSketchfabMaterialsAndTextures(bottlesFbx, $"{sfRoot}/bar_bottles");
+            ExtractSketchfabMaterialsAndTextures(lampFbx, $"{sfRoot}/floor_lamp");
+            ExtractSketchfabMaterialsAndTextures(shipFbx, $"{sfRoot}/ship_bottle");
+
+            // 1. Make floor lamp drum shade (Material.003) glow warm cream like Poll33 & warm up walnut wood stem!
+            Material lampShade = AssetDatabase.LoadAssetAtPath<Material>($"{sfRoot}/floor_lamp/materials/Material.003.mat");
+            if (lampShade != null)
+            {
+                lampShade.SetColor("_Color", HexColor("#FFF0D2"));
+                lampShade.SetFloat("_Glossiness", 0.15f);
+                lampShade.EnableKeyword("_EMISSION");
+                lampShade.SetColor("_EmissionColor", new Color(1.0f, 0.84f, 0.56f, 1.0f) * 1.10f);
+                EditorUtility.SetDirty(lampShade);
+            }
+            foreach (string woodMatName in new[] { "Material.001.mat", "Material.002.mat" })
+            {
+                Material wm = AssetDatabase.LoadAssetAtPath<Material>($"{sfRoot}/floor_lamp/materials/{woodMatName}");
+                if (wm != null)
+                {
+                    wm.SetColor("_Color", HexColor("#5C3824"));
+                    wm.SetFloat("_Glossiness", 0.42f);
+                    EditorUtility.SetDirty(wm);
+                }
+            }
+
+            // 2. Enable Standard Transparent + Glossy Glass on whisky_set (Why1.mat) and bar_bottles clear glass (Material.003.mat)!
+            foreach (string tMatPath in new[] { $"{sfRoot}/whisky_set/materials/Why1.mat", $"{sfRoot}/bar_bottles/materials/Material.003.mat" })
+            {
+                Material tm = AssetDatabase.LoadAssetAtPath<Material>(tMatPath);
+                if (tm == null) continue;
+                if (tm.mainTexture != null)
+                {
+                    string tp = AssetDatabase.GetAssetPath(tm.mainTexture);
+                    TextureImporter ti = AssetImporter.GetAtPath(tp) as TextureImporter;
+                    if (ti != null && !ti.alphaIsTransparency)
+                    {
+                        ti.alphaIsTransparency = true;
+                        ti.SaveAndReimport();
+                    }
+                }
+                tm.SetFloat("_Mode", 3f);
+                tm.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+                tm.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                tm.SetInt("_ZWrite", 0);
+                tm.DisableKeyword("_ALPHATEST_ON");
+                tm.DisableKeyword("_ALPHABLEND_ON");
+                tm.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+                tm.renderQueue = 3000;
+                tm.SetFloat("_Glossiness", 0.92f);
+                if (tMatPath.Contains("bar_bottles"))
+                {
+                    tm.SetColor("_Color", new Color(0.95f, 0.72f, 0.36f, 0.48f));
+                }
+                else
+                {
+                    tm.SetColor("_Color", new Color(1.0f, 0.96f, 0.88f, 0.78f));
+                }
+                EditorUtility.SetDirty(tm);
+            }
+
+            // Also ensure ship_bottle glass looks crystal clear
+            Shader whiskyShader = Shader.Find("HachimiWorld/WhiskyGlass");
+            string shipMatDir = $"{sfRoot}/ship_bottle/materials";
+            if (whiskyShader != null && Directory.Exists(Path.GetFullPath(shipMatDir)))
+            {
+                foreach (string mf in Directory.GetFiles(Path.GetFullPath(shipMatDir), "*.mat"))
+                {
+                    string rel = $"{shipMatDir}/{Path.GetFileName(mf)}";
+                    Material m = AssetDatabase.LoadAssetAtPath<Material>(rel);
+                    if (m == null) continue;
+                    string mn = m.name.ToLowerInvariant();
+                    if ((mn.Contains("glass") || mn.Contains("bottle")) && m.mainTexture == null)
+                    {
+                        m.shader = whiskyShader;
+                        m.SetColor("_BaseColor", new Color(0.86f, 0.92f, 0.96f, 0.16f));
+                        m.SetColor("_RimColor", new Color(1.0f, 0.95f, 0.85f, 1.0f));
+                        m.SetFloat("_FresnelPower", 2.8f);
+                        m.SetFloat("_RimStrength", 1.40f);
+                        m.SetFloat("_GlowStrength", 0.08f);
+                        EditorUtility.SetDirty(m);
+                    }
+                }
+            }
+
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+            // 3. Upgrade ALL 4 Hi-Fi speakers (using GameObject.Find across full hierarchy!) to Glowbox 3D's wood-grain 3-way speaker!
+            GameObject vinylRoot = GameObject.Find("03_VinylWall_And_Turntable");
+            var speakerSpecs = new (string name, Vector3 pos, float rotY)[]
+            {
+                ("HiFiSpeaker_NorthLeft",  new Vector3(-5.58f, 0.000f,  4.46f), 165f),
+                ("HiFiSpeaker_NorthRight", new Vector3( 0.85f, 0.000f,  4.35f), 205f),
+                ("HiFiSpeaker_BarSouth",   new Vector3( 5.95f, 0.004f, -0.45f), -55f),
+                ("HiFiSpeaker_SouthWest",  new Vector3(-6.25f, 0.004f, -4.45f),  42f),
+            };
+            foreach (var sp in speakerSpecs)
+            {
+                GameObject oldSpk = GameObject.Find(sp.name);
+                Transform spParent = oldSpk != null ? oldSpk.transform.parent : (vinylRoot != null ? vinylRoot.transform : null);
+                if (oldSpk != null) Object.DestroyImmediate(oldSpk);
+                if (spParent != null)
+                {
+                    SpawnSketchfabAsset(spkFbx, sp.name, spParent,
+                        sp.pos, Quaternion.Euler(0f, sp.rotY, 0f), Vector3.one * 0.82f, true, true);
+                }
+            }
+
+            // 2. Upgrade Floor Lamp beside Sofa & Christmas Tree to Poll33-style Mid-Century Walnut Drum Lamp!
+            GameObject loungeRoot = GameObject.Find("04_WindowLounge_And_Mirror");
+            if (loungeRoot != null)
+            {
+                Transform oldLamp = loungeRoot.transform.Find("Lounge_BrassArcFloorLamp");
+                if (oldLamp != null) Object.DestroyImmediate(oldLamp.gameObject);
+                SpawnSketchfabAsset(lampFbx, "Lounge_BrassArcFloorLamp", loungeRoot.transform,
+                    new Vector3(-5.88f, 0.000f, 2.22f), Quaternion.Euler(0f, 35f, 0f), Vector3.one * 1.02f, true, true);
+            }
+
+            // 3. Upgrade Back Bar Shelf with Crystal Whisky Bottle & 3 Ice Glasses, Cork Bar Bottles, and Ship-in-a-Bottle!
+            GameObject decorRoot = GameObject.Find("02_Decor_And_Furniture");
+            if (decorRoot != null)
+            {
+                Transform oldL = decorRoot.transform.Find("BackBar_WineBottles_L");
+                if (oldL != null) Object.DestroyImmediate(oldL.gameObject);
+                SpawnSketchfabAsset(whiskyFbx, "BackBar_WineBottles_L", decorRoot.transform,
+                    new Vector3(6.62f, 1.180f, 0.78f), Quaternion.Euler(0f, -90f, 0f), Vector3.one * 0.90f, false, true);
+
+                Transform oldR = decorRoot.transform.Find("BackBar_WineBottles_R");
+                if (oldR != null) Object.DestroyImmediate(oldR.gameObject);
+                SpawnSketchfabAsset(bottlesFbx, "BackBar_WineBottles_R", decorRoot.transform,
+                    new Vector3(6.62f, 1.180f, 3.22f), Quaternion.Euler(0f, -90f, 0f), Vector3.one * 0.95f, false, true);
+
+                Transform oldKit = decorRoot.transform.Find("BackBar_VinylCareKit");
+                if (oldKit != null) Object.DestroyImmediate(oldKit.gameObject);
+                SpawnSketchfabAsset(shipFbx, "BackBar_VinylCareKit", decorRoot.transform,
+                    new Vector3(6.62f, 1.180f, 2.68f), Quaternion.Euler(0f, 0f, 0f), Vector3.one * 0.90f, false, true);
+            }
+
+            EditorSceneManager.SaveOpenScenes();
+            AssetDatabase.SaveAssets();
+
+            // 4. Hard Geometry Gate + 3 Close-Up Visual Verification Shots!
+            var gate = SceneGeometryAuditor.RunFullSceneAudit(true);
+            string artDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                ".gemini", "antigravity", "brain", "01b2a9b3-07bd-436c-83b7-eab632e63b97");
+            CaptureReviewShot(Path.Combine(artDir, "v1_wave2_speakers_xmas.png"), new Vector3(-3.35f, 1.45f, 2.75f), new Vector3(-5.45f, 1.05f, 3.85f), 46f);
+            CaptureReviewShot(Path.Combine(artDir, "v1_wave2_bar_bottles_ship.png"), new Vector3(4.55f, 1.52f, 1.98f), new Vector3(6.62f, 1.32f, 1.98f), 50f);
+            CaptureReviewShot(Path.Combine(artDir, "v1_wave2_lounge_lamp.png"), new Vector3(-2.35f, 1.42f, 0.35f), new Vector3(-5.65f, 1.08f, 2.25f), 50f);
+
+            if (!gate.Passed)
+            {
+                WriteResult($"GATE_FAIL_SUMMARY: Props={gate.PropsAudited} Clips={gate.Clips} Floats={gate.Floats} Overhangs={gate.Overhangs} Sunks={gate.Sunks} BadTilts={gate.BadTilts}");
+                foreach (string fl in gate.FailureLines) WriteResult("  FAIL: " + fl.Trim());
+                WriteResult("FAILED: Sketchfab Wave 2 geometry gate reported issues — see failure lines above.");
+                return;
+            }
+            WriteResult($"SUCCESS: Sketchfab Wave 2 applied & HARD_GEOMETRY_GATE_PASS! Props={gate.PropsAudited} Clips=0 Floats=0 Overhangs=0 Sunks=0 BadTilts=0 Tris={gate.TotalSceneTriangles}");
+        }
+
         private static void ApplyV1RealismUpgradePatch()
         {
             // 1. Configure importers for new v1 upgrade textures & CC0 normal maps
@@ -563,6 +814,11 @@ namespace HachimiWorld.Editor
                     EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
                     CaptureAuditScreenshots();
                     WriteResult("SUCCESS: Audit only done!");
+                    return;
+                }
+                if (mode == "patch_v1_sketchfab_wave2")
+                {
+                    ApplyV1SketchfabWave2Patch();
                     return;
                 }
                 if (mode == "patch_v1_realism_upgrade")
