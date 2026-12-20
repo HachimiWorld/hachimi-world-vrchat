@@ -78,9 +78,11 @@ namespace HachimiWorld
         // Single-slot latest-wins pending load queue (active iff _state == StateCooldownWait)
         private VRCUrl _queuedUrl;
         private string _queuedTitle = "";
+        private string _queuedShortTitle = "";
         private string _queuedStatus = "";
         private VRCUrl _loadingUrl;
         private string _loadingTitle = "";
+        private string _loadingShortTitle = "";
         private string _loadingStatus = "";
 
         // Full-catalog random fetch state
@@ -117,14 +119,9 @@ namespace HachimiWorld
                 {
                     DispatchQueuedTrack();
                 }
-                else if (tv.IsLoadingMedia)
-                {
-                    _statusPrefix = "等待当前加载完成，随后自动切歌……";
-                }
                 else
                 {
-                    int remain = Mathf.Max(1, Mathf.CeilToInt(_nextSafeLoadTime - now));
-                    _statusPrefix = $"切歌冷却中（约 {remain} 秒后加载）……";
+                    _statusPrefix = FormatQueuedWaitStatus(now);
                 }
             }
 
@@ -147,7 +144,39 @@ namespace HachimiWorld
             _inFlightRandomEpoch = -1;
         }
 
-        private void RequestTrackLoad(int trackEpoch, VRCUrl mainUrl, string title, string loadingStatus)
+        private string FormatQueuedWaitStatus(float now)
+        {
+            string label = !string.IsNullOrEmpty(_queuedShortTitle) ? $"即将切换：《{_queuedShortTitle}》· " : "";
+            if (tv.IsLoadingMedia)
+            {
+                return !string.IsNullOrEmpty(label)
+                    ? $"{label}等待当前加载完成"
+                    : "等待当前加载完成，随后自动切歌……";
+            }
+            int remain = Mathf.Max(1, Mathf.CeilToInt(_nextSafeLoadTime - now));
+            return !string.IsNullOrEmpty(label)
+                ? $"{label}约 {remain} 秒后加载"
+                : $"切歌冷却中（约 {remain} 秒后加载）……";
+        }
+
+        private string TruncateShortTitle(string raw, int maxUnits)
+        {
+            if (string.IsNullOrEmpty(raw)) return "";
+            string s = raw.Trim();
+            int units = 0;
+            for (int i = 0; i < s.Length; i++)
+            {
+                int w = s[i] > 127 ? 2 : 1;
+                if (units + w > maxUnits)
+                {
+                    return s.Substring(0, i) + "…";
+                }
+                units += w;
+            }
+            return s;
+        }
+
+        private void RequestTrackLoad(int trackEpoch, VRCUrl mainUrl, string title, string shortTitle, string loadingStatus)
         {
             if (!hasTV || mainUrl == null || string.IsNullOrEmpty(mainUrl.Get())) return;
 
@@ -157,6 +186,7 @@ namespace HachimiWorld
             _queuedEpoch = trackEpoch;
             _queuedUrl = mainUrl;
             _queuedTitle = title;
+            _queuedShortTitle = TruncateShortTitle(shortTitle, 16);
             _queuedStatus = loadingStatus;
 
             float now = Time.realtimeSinceStartup;
@@ -167,15 +197,7 @@ namespace HachimiWorld
             else
             {
                 _state = StateCooldownWait;
-                if (tv.IsLoadingMedia)
-                {
-                    _statusPrefix = "等待当前加载完成，随后自动切歌……";
-                }
-                else
-                {
-                    int remain = Mathf.Max(1, Mathf.CeilToInt(_nextSafeLoadTime - now));
-                    _statusPrefix = $"切歌冷却中（约 {remain} 秒后加载）……";
-                }
+                _statusPrefix = FormatQueuedWaitStatus(now);
                 UpdateStatusDisplay();
             }
         }
@@ -190,13 +212,16 @@ namespace HachimiWorld
 
             VRCUrl urlToLoad = _queuedUrl;
             string titleToLoad = _queuedTitle;
+            string shortToLoad = _queuedShortTitle;
             string statusToShow = _queuedStatus;
             _loadingEpoch = _queuedEpoch;
             _loadingUrl = urlToLoad;
             _loadingTitle = titleToLoad;
+            _loadingShortTitle = shortToLoad;
             _loadingStatus = statusToShow;
             _loadingGainDb = _stagedGainDb;
             _queuedUrl = null;
+            _queuedShortTitle = "";
 
             _state = StateLoading;
             _nextSafeLoadTime = Time.realtimeSinceStartup + RateLimitCooldownSeconds;
@@ -216,6 +241,8 @@ namespace HachimiWorld
             _autoPlayConsumed = true;
             CancelInFlightRandom();
             _queuedUrl = null;
+            _queuedShortTitle = "";
+            _loadingShortTitle = "";
             float clamped = Mathf.Clamp(stagedGainDb, -18f, 6f);
             _stagedGainDb = clamped;
             _loadingEpoch = newTrackEpoch;
@@ -285,8 +312,10 @@ namespace HachimiWorld
             }
 
             int epoch = turntableController != null ? turntableController.GetTrackEpoch() : 0;
+            string shortTitle = TruncateShortTitle(trackTitle, 16);
+            string loadMsg = !string.IsNullOrEmpty(shortTitle) ? $"正在加载《{shortTitle}》……" : $"正在加载第 {wallSlot + 1:00} 槽曲目……";
             UnityEngine.Debug.Log($"[Hachimi#1641] AUDIO_LOAD type=channel epoch={epoch} ch={channelIdx} slot={backendSlot} wall={wallSlot} url={mainUrl.Get()}");
-            RequestTrackLoad(epoch, mainUrl, title, $"正在加载第 {wallSlot + 1:00} 槽曲目……");
+            RequestTrackLoad(epoch, mainUrl, title, trackTitle, loadMsg);
         }
 
         public void PlayRandomSlot(int randomSlot, string trackTitle, string artistName)
@@ -301,8 +330,10 @@ namespace HachimiWorld
             _lastRequestedSlot = -100 - randomSlot;
 
             int epoch = turntableController != null ? turntableController.GetTrackEpoch() : 0;
+            string shortTitle = TruncateShortTitle(trackTitle, 16);
+            string loadMsg = !string.IsNullOrEmpty(shortTitle) ? $"正在加载《{shortTitle}》……" : "正在加载随机曲目……";
             UnityEngine.Debug.Log($"[Hachimi#1641] AUDIO_LOAD type=random epoch={epoch} slot={randomSlot} url={mainUrl.Get()}");
-            RequestTrackLoad(epoch, mainUrl, title, "正在加载随机曲目……");
+            RequestTrackLoad(epoch, mainUrl, title, trackTitle, loadMsg);
         }
 
         public void PlayCustomUrl(VRCUrl url)
@@ -319,7 +350,7 @@ namespace HachimiWorld
 
             int epoch = turntableController != null ? turntableController.GetTrackEpoch() : 0;
             UnityEngine.Debug.Log($"[Hachimi#1699] ChangeMedia customUrl={raw} epoch={epoch}");
-            RequestTrackLoad(epoch, url, "链接点歌", "正在加载外部链接……");
+            RequestTrackLoad(epoch, url, "链接点歌", "外部链接", "正在加载外部链接……");
         }
 
         public void SetPlayingChannel(bool shouldPlay, int channelIdx, int backendSlot, int wallSlot, string trackTitle, string artistName)
@@ -720,7 +751,9 @@ namespace HachimiWorld
                 {
                     _loadingEpoch = turntableController.GetTrackEpoch();
                 }
-                _statusPrefix = $"正在加载音频（{GetActivePlayerName()}）……";
+                _statusPrefix = !string.IsNullOrEmpty(_loadingShortTitle)
+                    ? $"正在加载《{_loadingShortTitle}》……"
+                    : $"正在加载音频（{GetActivePlayerName()}）……";
             }
             UpdateStatusDisplay();
         }
@@ -818,9 +851,10 @@ namespace HachimiWorld
                         _queuedEpoch = _loadingEpoch;
                         _queuedUrl = _loadingUrl;
                         _queuedTitle = _loadingTitle;
+                        _queuedShortTitle = _loadingShortTitle;
                         _queuedStatus = _loadingStatus;
                         _state = StateCooldownWait;
-                        _statusPrefix = "触发切歌限流，约 6 秒后自动重试……";
+                        _statusPrefix = FormatQueuedWaitStatus(Time.realtimeSinceStartup);
                     }
                     else
                     {

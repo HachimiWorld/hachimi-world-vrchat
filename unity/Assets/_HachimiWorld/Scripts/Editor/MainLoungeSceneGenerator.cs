@@ -893,7 +893,7 @@ namespace HachimiWorld.Editor
             Type upgraderType = typeof(UdonSharpEditorUtility).Assembly.GetType("UdonSharpEditor.UdonSharpUpgrader");
             MethodInfo upgradeMethod = upgraderType?.GetMethod("UpgradeScripts", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public, null, Type.EmptyTypes, null);
             upgradeMethod?.Invoke(null, null);
-            UdonSharpProgramAsset.CompileAllCsPrograms(true);
+            UdonSharp.Compiler.UdonSharpCompilerV1.CompileSync();
             AssetDatabase.SaveAssets();
         }
 
