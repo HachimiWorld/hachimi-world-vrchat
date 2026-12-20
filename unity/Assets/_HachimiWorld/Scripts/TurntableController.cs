@@ -75,6 +75,23 @@ namespace HachimiWorld
         private int _shuffleCursor = 0;
         private int _lastLoadedTrackEpoch = -1;
         private Texture2D _lockedCoverTexture;
+
+        // Option A ("所听即所见"): committed audible track snapshot displayed on the big Now Playing screen
+        // while a newly chosen track is still loading or queued in PlayerBridge.
+        private bool _hasAudibleSnapshot = false;
+        private int _audibleEpoch = -1;
+        private int _audibleSlot = 0;
+        private int _audibleChannel = 0;
+        private int _audibleBackendSlot = 0;
+        private bool _audibleIsRandom = false;
+        private bool _audibleIsCustom = false;
+        private string _audibleChannelLabel = "";
+        private string _audibleTitle = "";
+        private string _audibleArtist = "";
+        private string _audibleOrigin = "";
+        private string _audibleDisplayId = "";
+        private int _audibleDurationSecs = 0;
+        private Texture2D _audibleCoverTexture;
         private MaterialPropertyBlock _haloMpb;
         private int _haloEmissionId;
         private int _haloColorId;
@@ -112,8 +129,12 @@ namespace HachimiWorld
                 _haloLitSlot = -1;
                 return;
             }
-            bool channelMatches = (chartManager == null || chartManager.GetActiveChannel() == _activeChannel);
-            int targetSlot = (_isPlaying && !_isRandomTrack && !_isCustomUrl && channelMatches) ? _activeSlot : -1;
+            int dispCh = _hasAudibleSnapshot ? _audibleChannel : _activeChannel;
+            int dispSlot = _hasAudibleSnapshot ? _audibleSlot : _activeSlot;
+            bool dispRandom = _hasAudibleSnapshot ? _audibleIsRandom : _isRandomTrack;
+            bool dispCustom = _hasAudibleSnapshot ? _audibleIsCustom : _isCustomUrl;
+            bool channelMatches = (chartManager == null || chartManager.GetActiveChannel() == dispCh);
+            int targetSlot = (_isPlaying && !dispRandom && !dispCustom && channelMatches) ? dispSlot : -1;
             if (targetSlot < 0 || targetSlot >= vinylSlotHaloRenderers.Length) targetSlot = -1;
 
             if (_haloLitSlot >= 0 && _haloLitSlot != targetSlot)
@@ -406,8 +427,69 @@ namespace HachimiWorld
             return _trackEpoch;
         }
 
+        public bool HasAudibleTrack()
+        {
+            return _hasAudibleSnapshot;
+        }
+
+        public string GetTargetTrackTitle()
+        {
+            return _playingTitle != null ? _playingTitle : "";
+        }
+
+        /// <summary>
+        /// Called by PlayerBridge._TvMediaReady() when audio genuinely begins playing:
+        /// atomically commits the target track metadata & cover to the main Now Playing screen.
+        /// </summary>
+        public void CommitPlayingTrackSnapshot()
+        {
+            _hasAudibleSnapshot = true;
+            _audibleEpoch = _trackEpoch;
+            _audibleSlot = _activeSlot;
+            _audibleChannel = _activeChannel;
+            _audibleBackendSlot = _activeBackendSlot;
+            _audibleIsRandom = _isRandomTrack;
+            _audibleIsCustom = _isCustomUrl;
+            _audibleChannelLabel = _playingChannelLabel;
+            _audibleTitle = _playingTitle;
+            _audibleArtist = _playingArtist;
+            _audibleOrigin = _playingOrigin;
+            _audibleDisplayId = _playingDisplayId;
+            _audibleDurationSecs = _playingDurationSecs;
+            _audibleCoverTexture = _lockedCoverTexture;
+            if (_audibleCoverTexture != null)
+            {
+                ApplyScreenCover(_audibleCoverTexture);
+            }
+            else if (placeholderCoverTexture != null)
+            {
+                ApplyScreenCover(placeholderCoverTexture);
+            }
+            RefreshVisuals();
+        }
+
+        /// <summary>
+        /// Called when a superseded track finishes loading and is silently skipped while a newer
+        /// track is queued: releases the old audible snapshot so the main screen shows LOADING for the queued track.
+        /// </summary>
+        public void ClearAudibleSnapshotForSilentLoad()
+        {
+            _hasAudibleSnapshot = false;
+            _audibleEpoch = -1;
+            if (_lockedCoverTexture != null)
+            {
+                ApplyScreenCover(_lockedCoverTexture);
+            }
+            else if (placeholderCoverTexture != null)
+            {
+                ApplyScreenCover(placeholderCoverTexture);
+            }
+            RefreshVisuals();
+        }
+
         public int GetCurrentTrackDurationFallback()
         {
+            if (_hasAudibleSnapshot && _audibleDurationSecs > 0) return _audibleDurationSecs;
             if (_playingDurationSecs > 0) return _playingDurationSecs;
             if (vinylCatalog != null && _activeSlot >= 0 && _activeSlot < vinylCatalog.Length && vinylCatalog[_activeSlot] != null)
             {
@@ -726,20 +808,31 @@ namespace HachimiWorld
             }
         }
 
-        private void ClearNowPlayingCoverToPlaceholder()
+        private void ApplyScreenCover(Texture2D tex)
         {
-            _lockedCoverTexture = null;
-            if (nowPlayingCoverRenderer != null && placeholderCoverTexture != null)
+            if (tex == null) return;
+            if (nowPlayingCoverRenderer != null)
             {
-                ApplyCoverFit(nowPlayingCoverRenderer, placeholderCoverTexture);
+                ApplyCoverFit(nowPlayingCoverRenderer, tex);
             }
-            if (nowPlayingEaselCoverRenderer != null && placeholderCoverTexture != null)
+            if (nowPlayingEaselCoverRenderer != null)
             {
-                ApplyCoverFit(nowPlayingEaselCoverRenderer, placeholderCoverTexture);
+                ApplyCoverFit(nowPlayingEaselCoverRenderer, tex);
             }
             if (_dropAnimStage != 1)
             {
-                ApplyDiscLabelTexture(placeholderCoverTexture);
+                ApplyDiscLabelTexture(tex);
+            }
+        }
+
+        private void ClearNowPlayingCoverToPlaceholder()
+        {
+            _lockedCoverTexture = null;
+            // Under Option A, keep the currently audible song's cover on screen while the new track loads!
+            if (_hasAudibleSnapshot) return;
+            if (placeholderCoverTexture != null)
+            {
+                ApplyScreenCover(placeholderCoverTexture);
             }
         }
 
@@ -747,30 +840,28 @@ namespace HachimiWorld
         {
             if (tex == null) return;
             _lockedCoverTexture = tex;
-            if (nowPlayingCoverRenderer != null)
+            if (!_hasAudibleSnapshot || _audibleEpoch == _trackEpoch)
             {
-                ApplyCoverFit(nowPlayingCoverRenderer, _lockedCoverTexture);
-            }
-            if (nowPlayingEaselCoverRenderer != null)
-            {
-                ApplyCoverFit(nowPlayingEaselCoverRenderer, _lockedCoverTexture);
-            }
-            if (_dropAnimStage != 1)
-            {
-                ApplyDiscLabelTexture(_lockedCoverTexture);
+                if (_hasAudibleSnapshot) _audibleCoverTexture = tex;
+                ApplyScreenCover(tex);
             }
         }
 
         /// <summary>
         /// Called by ChartManager when a wall cover finishes loading. Updates Now Playing ONLY if
-        /// the currently playing track matches the exact (channelIdx, backendSlot) — zero cross-channel pollution!
+        /// the currently playing or target track matches the exact (channelIdx, backendSlot).
         /// </summary>
         public void OnWallCoverLoaded(int channelIdx, int backendSlot, Texture2D tex)
         {
-            if (tex == null || _isRandomTrack) return;
-            if (_activeChannel == channelIdx && _activeBackendSlot == backendSlot)
+            if (tex == null) return;
+            if (!_isRandomTrack && _activeChannel == channelIdx && _activeBackendSlot == backendSlot)
             {
                 ApplyLockedCoverTexture(tex);
+            }
+            if (_hasAudibleSnapshot && !_audibleIsRandom && _audibleChannel == channelIdx && _audibleBackendSlot == backendSlot)
+            {
+                _audibleCoverTexture = tex;
+                ApplyScreenCover(tex);
             }
         }
 
@@ -780,6 +871,7 @@ namespace HachimiWorld
         public void OnWallTrackMetadataHydrated(int channelIdx, int backendSlot, string dispId, string title, string artist, string origin, int durationSecs, float gainDb)
         {
             if (_isRandomTrack) return;
+            bool changed = false;
             if (_activeChannel == channelIdx && _activeBackendSlot == backendSlot)
             {
                 if (Mathf.Abs(gainDb - _playingGainDb) > 0.05f)
@@ -794,9 +886,19 @@ namespace HachimiWorld
                     if (!string.IsNullOrEmpty(artist)) _playingArtist = artist;
                     _playingOrigin = origin != null ? origin : "";
                     _playingDurationSecs = durationSecs;
-                    RefreshVisuals();
+                    changed = true;
                 }
             }
+            if (_hasAudibleSnapshot && !_audibleIsRandom && _audibleChannel == channelIdx && _audibleBackendSlot == backendSlot && string.IsNullOrEmpty(_audibleDisplayId))
+            {
+                _audibleDisplayId = dispId != null ? dispId : "";
+                if (!string.IsNullOrEmpty(title)) _audibleTitle = title;
+                if (!string.IsNullOrEmpty(artist)) _audibleArtist = artist;
+                _audibleOrigin = origin != null ? origin : "";
+                _audibleDurationSecs = durationSecs;
+                changed = true;
+            }
+            if (changed) RefreshVisuals();
         }
 
         private void InitShuffleBag()
@@ -916,12 +1018,26 @@ namespace HachimiWorld
                 randomModeButtonLabel.text = _randomMode ? "随机轮播" : "顺序连播";
             }
 
+            // Option A ("所听即所见"): show the currently audible track snapshot while another track loads,
+            // or show the target track with LOADING tag on cold-start / silent-skip transitions.
+            bool useAudible = _hasAudibleSnapshot;
             bool isLoadingOrQueued = playerBridge != null && playerBridge.IsLoadingOrQueued();
-            string stateTag = isLoadingOrQueued
+            string stateTag = (!useAudible && isLoadingOrQueued)
                 ? "↻  LOADING"
                 : (_isPlaying ? "▶  NOW PLAYING" : "⏸  READY / PAUSED");
 
-            if (_isCustomUrl)
+            bool dispCustom = useAudible ? _audibleIsCustom : _isCustomUrl;
+            bool dispRandom = useAudible ? _audibleIsRandom : _isRandomTrack;
+            int dispSlot = useAudible ? _audibleSlot : _activeSlot;
+            int dispCh = useAudible ? _audibleChannel : _activeChannel;
+            string dispChLabel = useAudible ? _audibleChannelLabel : _playingChannelLabel;
+            string dispTitle = useAudible ? _audibleTitle : _playingTitle;
+            string dispArtist = useAudible ? _audibleArtist : _playingArtist;
+            string dispOrigin = useAudible ? _audibleOrigin : _playingOrigin;
+            string dispId = useAudible ? _audibleDisplayId : _playingDisplayId;
+            Texture2D dispCover = useAudible ? _audibleCoverTexture : _lockedCoverTexture;
+
+            if (dispCustom)
             {
                 if (nowPlayingEyebrowText != null)
                 {
@@ -929,22 +1045,20 @@ namespace HachimiWorld
                 }
                 if (nowPlayingTitleText != null)
                 {
-                    nowPlayingTitleText.text = string.IsNullOrEmpty(_playingTitle) ? "外部链接点播" : _playingTitle;
+                    nowPlayingTitleText.text = string.IsNullOrEmpty(dispTitle) ? "外部链接点播" : dispTitle;
                 }
                 if (nowPlayingSubText != null)
                 {
-                    nowPlayingSubText.text = $"<color=#F4EDE2>{_playingArtist}</color>   <color=#787066>/</color>   {_playingOrigin}   <color=#FF8A42>CUSTOM URL</color>";
+                    nowPlayingSubText.text = $"<color=#F4EDE2>{dispArtist}</color>   <color=#787066>/</color>   {dispOrigin}   <color=#FF8A42>CUSTOM URL</color>";
                 }
                 return;
             }
 
-            if (_isRandomTrack)
+            if (dispRandom)
             {
-                if (_lockedCoverTexture != null)
+                if (dispCover != null)
                 {
-                    if (nowPlayingCoverRenderer != null) ApplyCoverFit(nowPlayingCoverRenderer, _lockedCoverTexture);
-                    if (nowPlayingEaselCoverRenderer != null) ApplyCoverFit(nowPlayingEaselCoverRenderer, _lockedCoverTexture);
-                    if (_dropAnimStage != 1) ApplyDiscLabelTexture(_lockedCoverTexture);
+                    ApplyScreenCover(dispCover);
                 }
                 if (nowPlayingEyebrowText != null)
                 {
@@ -952,40 +1066,38 @@ namespace HachimiWorld
                 }
                 if (nowPlayingTitleText != null)
                 {
-                    nowPlayingTitleText.text = _playingTitle;
+                    nowPlayingTitleText.text = dispTitle;
                 }
                 if (nowPlayingSubText != null)
                 {
-                    string originPart = string.IsNullOrEmpty(_playingOrigin) ? "原创" : _playingOrigin;
-                    string idPart = string.IsNullOrEmpty(_playingDisplayId) ? "" : $"   <color=#FF8A42>{_playingDisplayId}</color>";
-                    nowPlayingSubText.text = $"<color=#F4EDE2>{_playingArtist}</color>   <color=#787066>/</color>   原曲：{originPart}{idPart}";
+                    string originPart = string.IsNullOrEmpty(dispOrigin) ? "原创" : dispOrigin;
+                    string idPart = string.IsNullOrEmpty(dispId) ? "" : $"   <color=#FF8A42>{dispId}</color>";
+                    nowPlayingSubText.text = $"<color=#F4EDE2>{dispArtist}</color>   <color=#787066>/</color>   原曲：{originPart}{idPart}";
                 }
                 return;
             }
 
-            // Use locked playing track snapshot (immune to wall channel switching & A/B buffer flips!)
-            if (!string.IsNullOrEmpty(_playingTitle))
+            // Use locked track snapshot (immune to wall channel switching & A/B/C/D buffer flips!)
+            if (!string.IsNullOrEmpty(dispTitle))
             {
-                if (_lockedCoverTexture != null)
+                if (dispCover != null)
                 {
-                    if (nowPlayingCoverRenderer != null) ApplyCoverFit(nowPlayingCoverRenderer, _lockedCoverTexture);
-                    if (nowPlayingEaselCoverRenderer != null) ApplyCoverFit(nowPlayingEaselCoverRenderer, _lockedCoverTexture);
-                    if (_dropAnimStage != 1) ApplyDiscLabelTexture(_lockedCoverTexture);
+                    ApplyScreenCover(dispCover);
                 }
-                string chTag = string.IsNullOrEmpty(_playingChannelLabel) ? GetChannelDisplayName(_activeChannel) : _playingChannelLabel;
+                string chTag = string.IsNullOrEmpty(dispChLabel) ? GetChannelDisplayName(dispCh) : dispChLabel;
                 if (nowPlayingEyebrowText != null)
                 {
-                    nowPlayingEyebrowText.text = $"{stateTag}   ·   {chTag}   ·   NO.{_activeSlot + 1:00}";
+                    nowPlayingEyebrowText.text = $"{stateTag}   ·   {chTag}   ·   NO.{dispSlot + 1:00}";
                 }
                 if (nowPlayingTitleText != null)
                 {
-                    nowPlayingTitleText.text = _playingTitle;
+                    nowPlayingTitleText.text = dispTitle;
                 }
                 if (nowPlayingSubText != null)
                 {
-                    string originPart = string.IsNullOrEmpty(_playingOrigin) ? "原创" : _playingOrigin;
-                    string idPart = string.IsNullOrEmpty(_playingDisplayId) ? "" : $"   <color=#FF8A42>{_playingDisplayId}</color>";
-                    nowPlayingSubText.text = $"<color=#F4EDE2>{_playingArtist}</color>   <color=#787066>/</color>   原曲：{originPart}{idPart}";
+                    string originPart = string.IsNullOrEmpty(dispOrigin) ? "原创" : dispOrigin;
+                    string idPart = string.IsNullOrEmpty(dispId) ? "" : $"   <color=#FF8A42>{dispId}</color>";
+                    nowPlayingSubText.text = $"<color=#F4EDE2>{dispArtist}</color>   <color=#787066>/</color>   原曲：{originPart}{idPart}";
                 }
                 return;
             }

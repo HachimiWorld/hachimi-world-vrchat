@@ -54,6 +54,8 @@ namespace HachimiWorld
         [SerializeField] private Text playbackStatusText;
         [SerializeField] private Text playbackTelemetryRightText;
         [SerializeField] private Image progressFillImage;
+        [SerializeField] private GameObject transitionBannerRoot;
+        [SerializeField] private Text transitionBannerText;
 
         [Header("Behavior")]
         [SerializeField] private bool autoAdvanceNextTrack = true;
@@ -100,6 +102,7 @@ namespace HachimiWorld
         private float _appliedGainDb = 0f;
         private float _loadingGainDb = 0f;
         private float _stagedGainDb = 0f;
+        private bool _suppressNextPlayForSkip = false;
 
         public override void Start()
         {
@@ -262,6 +265,7 @@ namespace HachimiWorld
                 _loadingGainDb = clamped;
                 _appliedGainDb = clamped;
                 ApplyEffectiveVolume();
+                if (turntableController != null) turntableController.CommitPlayingTrackSnapshot();
                 UpdateStatusDisplay();
                 return;
             }
@@ -773,23 +777,36 @@ namespace HachimiWorld
         {
             base._TvMediaReady();
 
+            int currentEpoch = turntableController != null ? turntableController.GetTrackEpoch() : -1;
+            _playingEpoch = _loadingEpoch >= 0 ? _loadingEpoch : currentEpoch;
+
+            // If the user already queued a newer track while this superseded track was loading:
+            // suppress audio playback of this skipped track (paused synchronously in _TvPlay) and
+            // immediately clear the old background track display so the screen shows LOADING for the queued track!
+            if (_state == StateCooldownWait)
+            {
+                _suppressNextPlayForSkip = true;
+                UnityEngine.Debug.Log($"[Hachimi#1641] AUDIO_SKIP_SUPERSEDED epoch={_playingEpoch} queuedEpoch={_queuedEpoch} queued={_queuedShortTitle}");
+                if (turntableController != null)
+                {
+                    turntableController.ClearAudibleSnapshotForSilentLoad();
+                }
+                UpdateStatusDisplay();
+                return;
+            }
+
+            _suppressNextPlayForSkip = false;
             // Commit loading track's ReplayGain atomically right before the new track starts playing!
             _appliedGainDb = _loadingGainDb;
             ApplyEffectiveVolume();
 
-            int currentEpoch = turntableController != null ? turntableController.GetTrackEpoch() : -1;
-            _playingEpoch = _loadingEpoch >= 0 ? _loadingEpoch : currentEpoch;
-
-            // Keep StateCooldownWait intact if the user queued an even newer track while this one was loading.
-            if (_state != StateCooldownWait)
-            {
-                _state = StatePlaying;
-                _statusPrefix = $"正在播放 · {GetActivePlayerName()}";
-            }
+            _state = StatePlaying;
+            _statusPrefix = $"正在播放 · {GetActivePlayerName()}";
 
             UnityEngine.Debug.Log($"[Hachimi#1641] AUDIO_READY epoch={_playingEpoch} dur={tv.videoDuration:F1}s player={GetActivePlayerName()} rg={_appliedGainDb:F2}dB slot={_lastRequestedSlot}");
             if (turntableController != null)
             {
+                turntableController.CommitPlayingTrackSnapshot();
                 turntableController.SyncVisualPlayState(true);
                 turntableController.RefreshVisuals();
             }
@@ -810,6 +827,17 @@ namespace HachimiWorld
 
         public override void _TvPlay()
         {
+            if (_suppressNextPlayForSkip && _state == StateCooldownWait)
+            {
+                _suppressNextPlayForSkip = false;
+                if (IsTVOwner)
+                {
+                    tv._Pause();
+                }
+                UpdateStatusDisplay();
+                return;
+            }
+            _suppressNextPlayForSkip = false;
             ApplyEffectiveVolume();
             if (_state != StateCooldownWait && _state != StateLoading && _state != StateFetchingRandom)
             {
@@ -828,7 +856,7 @@ namespace HachimiWorld
             _statusPrefix = $"已暂停 · {GetActivePlayerName()}";
             if (turntableController != null)
             {
-                turntableController.SyncVisualPlayState(false);
+                turntableController.SyncVisualPlayState(hasTV && tv.IsPlaying);
                 turntableController.RefreshVisuals();
             }
             UpdateStatusDisplay();
@@ -841,7 +869,7 @@ namespace HachimiWorld
             _statusPrefix = $"已停止 · {GetActivePlayerName()}";
             if (turntableController != null)
             {
-                turntableController.SyncVisualPlayState(false);
+                turntableController.SyncVisualPlayState(hasTV && tv.IsPlaying);
                 turntableController.RefreshVisuals();
             }
             UpdateStatusDisplay();
@@ -911,7 +939,7 @@ namespace HachimiWorld
 
             if (turntableController != null)
             {
-                turntableController.SyncVisualPlayState(false);
+                turntableController.SyncVisualPlayState(hasTV && tv.IsPlaying);
                 turntableController.RefreshVisuals();
             }
             UpdateStatusDisplay();
@@ -945,6 +973,8 @@ namespace HachimiWorld
                 progressFillImage.fillAmount = ratio;
             }
 
+            UpdateTransitionBanner();
+
             if (playbackStatusText != null)
             {
                 string timeStr = $"{FormatTime(cur)} / {FormatTime(dur)}";
@@ -953,9 +983,13 @@ namespace HachimiWorld
                 string rgStr = Mathf.Abs(_appliedGainDb) > 0.05f
                     ? (_appliedGainDb >= 0f ? $" (+{_appliedGainDb:F1}dB)" : $" ({_appliedGainDb:F1}dB)")
                     : "";
+                bool hasAudible = turntableController != null && turntableController.HasAudibleTrack();
+                string leftStatus = (hasAudible && IsTransitioningTrack() && transitionBannerRoot != null)
+                    ? $"正在播放 · {GetActivePlayerName()}"
+                    : _statusPrefix;
                 if (playbackTelemetryRightText != null)
                 {
-                    playbackStatusText.text = _statusPrefix;
+                    playbackStatusText.text = leftStatus;
                     playbackTelemetryRightText.text = $"{timeStr} <color=#6E665C>|</color> VOL {volStr}{rgStr}";
                 }
                 else
@@ -966,9 +1000,71 @@ namespace HachimiWorld
                         if (turntableController.IsPlayingRandomTrack()) modeStr = "全库随机";
                         else if (turntableController.IsRandomMode()) modeStr = "随机";
                     }
-                    playbackStatusText.text = $"{_statusPrefix} · {modeStr} · {timeStr} · VOL {volStr}{rgStr}";
+                    playbackStatusText.text = $"{leftStatus} · {modeStr} · {timeStr} · VOL {volStr}{rgStr}";
                 }
             }
+        }
+
+        private void UpdateTransitionBanner()
+        {
+            if (transitionBannerRoot == null || transitionBannerText == null) return;
+
+            if (_state == StateFetchingRandom)
+            {
+                transitionBannerRoot.SetActive(true);
+                transitionBannerText.text = "<color=#FF9F5A>↻ 正在抽取全站随机曲目……</color>";
+                return;
+            }
+
+            if (_state == StateCooldownWait)
+            {
+                transitionBannerRoot.SetActive(true);
+                string queuedName = !string.IsNullOrEmpty(_queuedShortTitle)
+                    ? _queuedShortTitle
+                    : (turntableController != null ? TruncateShortTitle(turntableController.GetTargetTrackTitle(), 14) : "");
+                string queuedPart = !string.IsNullOrEmpty(queuedName)
+                    ? $"<color=#FF9F5A>待切队列：</color><color=#FAF5EC>《{queuedName}》</color>"
+                    : "<color=#FF9F5A>待切队列已就绪</color>";
+
+                if (hasTV && tv.IsLoadingMedia)
+                {
+                    string skipName = TruncateShortTitle(_loadingShortTitle, 10);
+                    string skipPart = !string.IsNullOrEmpty(skipName)
+                        ? $"<color=#B8A997>↻ 跳过《{skipName}》加载中</color>"
+                        : "<color=#B8A997>↻ 等待前序加载结束</color>";
+                    transitionBannerText.text = $"{skipPart}  <color=#FF7022>→</color>  {queuedPart}";
+                }
+                else
+                {
+                    int remain = Mathf.Max(1, Mathf.CeilToInt(_nextSafeLoadTime - Time.realtimeSinceStartup));
+                    transitionBannerText.text = $"{queuedPart}  <color=#B8A997>· 约 {remain} 秒后开始加载</color>";
+                }
+                return;
+            }
+
+            if (_state == StateLoading)
+            {
+                bool hasAudible = turntableController != null && turntableController.HasAudibleTrack();
+                string loadingName = !string.IsNullOrEmpty(_loadingShortTitle)
+                    ? _loadingShortTitle
+                    : (turntableController != null ? TruncateShortTitle(turntableController.GetTargetTrackTitle(), 16) : "");
+
+                if (hasAudible)
+                {
+                    transitionBannerRoot.SetActive(true);
+                    transitionBannerText.text = !string.IsNullOrEmpty(loadingName)
+                        ? $"<color=#FF9F5A>↻ 正在切歌：</color><color=#FAF5EC>《{loadingName}》</color><color=#B8A997>  ·  加载中</color>"
+                        : "<color=#FF9F5A>↻ 正在加载新曲……</color>";
+                }
+                else
+                {
+                    // Cold-start or silent-skip load: main area already shows LOADING + target track
+                    transitionBannerRoot.SetActive(false);
+                }
+                return;
+            }
+
+            transitionBannerRoot.SetActive(false);
         }
 
         private string GetJsonString(DataDictionary dict, string key, string fallback)

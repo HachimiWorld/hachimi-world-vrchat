@@ -306,6 +306,55 @@ namespace HachimiWorld.Editor
                     WriteResult("SUCCESS: Audit only done!");
                     return;
                 }
+                if (mode == "patch_transition_strip" || mode == "patch_transition_strip_and_build")
+                {
+                    UdonSharpEditorUtility.ResetAssemblyCaches();
+                    UdonSharp.Compiler.UdonSharpCompilerV1.CompileSync();
+                    AssetDatabase.SaveAssets();
+                    EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+                    GameObject npRoot = GameObject.Find("NowPlaying_DisplayWall");
+                    PlayerBridge pb = Object.FindObjectOfType<PlayerBridge>(true);
+                    if (npRoot == null || pb == null)
+                    {
+                        WriteResult($"FAILED: Missing NowPlaying_DisplayWall ({npRoot != null}) or PlayerBridge ({pb != null}).");
+                        return;
+                    }
+
+                    Transform oldStrip = npRoot.transform.Find("NowPlaying_TransitionStrip");
+                    if (oldStrip != null) Object.DestroyImmediate(oldStrip.gameObject);
+
+                    Text stripText = CreateNowPlayingTransitionStrip(npRoot.transform, out GameObject stripRoot);
+                    SerializedObject so = new SerializedObject(pb);
+                    so.FindProperty("transitionBannerRoot").objectReferenceValue = stripRoot;
+                    so.FindProperty("transitionBannerText").objectReferenceValue = stripText;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    UdonSharpEditorUtility.CopyProxyToUdon(pb);
+                    EditorUtility.SetDirty(pb);
+
+                    // Capture a close-up visual preview of State 3 ("跳过加载中 -> 待切队列") before hiding for runtime
+                    stripRoot.SetActive(true);
+                    stripText.text = "<color=#B8A997>↻ 跳过《沙基玛传奇》加载中</color>  <color=#FF7022>→</color>  <color=#FF9F5A>待切队列：</color><color=#FAF5EC>《退后》</color>";
+                    string previewOut = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                        ".gemini", "antigravity", "brain", "01b2a9b3-07bd-436c-83b7-eab632e63b97",
+                        "nowplaying_transition_strip_preview.png");
+                    CaptureReviewShot(previewOut, new Vector3(4.25f, 2.38f, 2.15f), new Vector3(6.82f, 2.38f, 2.15f), 40f);
+
+                    stripRoot.SetActive(false);
+                    stripText.text = "";
+                    EditorSceneManager.SaveOpenScenes();
+                    AssetDatabase.SaveAssets();
+
+                    var gate = SceneGeometryAuditor.RunFullSceneAudit(true);
+                    WriteResult($"TRANSITION_STRIP_PATCHED: preview={previewOut} gatePassed={gate.Passed} Clips={gate.Clips} Floats={gate.Floats} Overhangs={gate.Overhangs} Sunks={gate.Sunks} BadTilts={gate.BadTilts}");
+                    if (mode == "patch_transition_strip")
+                    {
+                        WriteResult("SUCCESS: NowPlaying_TransitionStrip patched, audited, and preview captured!");
+                        return;
+                    }
+                    mode = "build_only";
+                }
                 if (mode == "compile_udon_only")
                 {
                     UdonSharpEditorUtility.ResetAssemblyCaches();
@@ -2201,6 +2250,7 @@ namespace HachimiWorld.Editor
                 new Vector3(0.58f, 0.05f, -0.020f), Vector3.zero,
                 "<color=#F4EDE2>Hachimi Artist</color>   <color=#787066>/</color>   原曲: 深夜黑胶", 1.88f, 0.18f, HexColor("#B9B0A4"), Color.clear,
                 TextAnchor.MiddleLeft, 16, 27, FontStyle.Normal, 380f);
+            Text npTransitionStripText = CreateNowPlayingTransitionStrip(nowPlayingRoot.transform, out GameObject npTransitionStripRoot);
             Image npProgressFill = CreateProgressBar("NowPlaying_ProgressBar", nowPlayingRoot.transform,
                 new Vector3(0.58f, -0.14f, -0.020f), 1.88f, 0.024f, HexColor("#433D36"), HexColor("#FF7022"));
             Text npStatusText = CreateEditorialText("NowPlaying_Status", nowPlayingRoot.transform,
@@ -2209,7 +2259,7 @@ namespace HachimiWorld.Editor
                 TextAnchor.MiddleLeft, 14, 22, FontStyle.Normal, 380f);
             Text npTelemetryRight = CreateEditorialText("NowPlaying_TelemetryRight", nowPlayingRoot.transform,
                 new Vector3(1.05f, -0.29f, -0.020f), Vector3.zero,
-                "00:00 / 00:00   <color=#6E665C>|</color>   VOL 30%", 0.94f, 0.14f, HexColor("#E2D9CB"), Color.clear,
+                "00:00 / 00:00 <color=#6E665C>|</color> VOL 30%", 0.94f, 0.14f, HexColor("#E2D9CB"), Color.clear,
                 TextAnchor.MiddleRight, 14, 22, FontStyle.Normal, 380f);
             CreateEditorialText("NowPlaying_BrandAttribution", nowPlayingRoot.transform,
                 new Vector3(0.58f, -0.395f, -0.020f), Vector3.zero,
@@ -3472,7 +3522,7 @@ namespace HachimiWorld.Editor
                 "当前频道：本周热榜（A 区）", 0.98f, 0.11f, HexColor("#FAF5EC"), Color.clear,
                 TextAnchor.MiddleCenter, 14, 22, FontStyle.Bold, 440f);
 
-            PlayerBridge playerBridge = SetupPlayerBridge(systemsRoot.transform, tvManager, ttCtrl, vinylItems, npStatusText, npTelemetryRight, npProgressFill);
+            PlayerBridge playerBridge = SetupPlayerBridge(systemsRoot.transform, tvManager, ttCtrl, vinylItems, npStatusText, npTelemetryRight, npProgressFill, npTransitionStripRoot, npTransitionStripText);
             ChartManager chartManager = SetupChartManager(systemsRoot.transform, vinylItems, ttCtrl, playerBridge, vinylWallHeaderText, channelPanelStatusText, contributorsWallText, contribNamesText, contribLeftCol, contribRightCol, chartStatusText);
 
             // 3 Channel Selector Buttons (本周热榜 / 实时推荐 / 最新发布) + Dynamic "↻ 刷新 / ↻ 换一批" Button!
@@ -5058,7 +5108,8 @@ namespace HachimiWorld.Editor
         }
 
         private static PlayerBridge SetupPlayerBridge(Transform parent, TVManager tv, TurntableController ttCtrl,
-            List<VinylRecordItem> vinylItems, Text statusText, Text telemetryRightText, Image progressFill)
+            List<VinylRecordItem> vinylItems, Text statusText, Text telemetryRightText, Image progressFill,
+            GameObject transitionBannerRoot = null, Text transitionBannerText = null)
         {
             GameObject go = new GameObject("PlayerBridge_ProTV");
             go.transform.SetParent(parent);
@@ -5070,6 +5121,8 @@ namespace HachimiWorld.Editor
             so.FindProperty("playbackStatusText").objectReferenceValue = statusText;
             so.FindProperty("playbackTelemetryRightText").objectReferenceValue = telemetryRightText;
             so.FindProperty("progressFillImage").objectReferenceValue = progressFill;
+            so.FindProperty("transitionBannerRoot").objectReferenceValue = transitionBannerRoot;
+            so.FindProperty("transitionBannerText").objectReferenceValue = transitionBannerText;
             so.FindProperty("autoAdvanceNextTrack").boolValue = true;
             so.FindProperty("videoPlayerCount").intValue = tv != null ? Mathf.Max(1, tv.GetComponentsInChildren<VPManager>(true).Length) : 3;
 
@@ -5538,6 +5591,87 @@ namespace HachimiWorld.Editor
             if (f == null) f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (f == null) f = Resources.GetBuiltinResource<Font>("Arial.ttf");
             return f;
+        }
+
+        private static Text CreateNowPlayingTransitionStrip(Transform nowPlayingRoot, out GameObject stripRoot)
+        {
+            const float pxPerMeter = 380f;
+            const float widthMeters = 1.88f;
+            const float heightMeters = 0.082f;
+            float wPx = widthMeters * pxPerMeter;
+            float hPx = heightMeters * pxPerMeter;
+
+            stripRoot = new GameObject("NowPlaying_TransitionStrip");
+            stripRoot.transform.SetParent(nowPlayingRoot, false);
+            stripRoot.transform.localPosition = new Vector3(0.58f, -0.068f, -0.021f);
+            stripRoot.transform.localEulerAngles = Vector3.zero;
+
+            Canvas canvas = stripRoot.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            RectTransform rect = stripRoot.GetComponent<RectTransform>();
+            rect.sizeDelta = new Vector2(wPx, hPx);
+            rect.localScale = Vector3.one / pxPerMeter;
+
+            // Warm dark amber-charcoal translucent OLED pill backdrop
+            GameObject bgObj = new GameObject("Background");
+            bgObj.transform.SetParent(stripRoot.transform, false);
+            Image bgImg = bgObj.AddComponent<Image>();
+            bgImg.color = new Color(0.145f, 0.105f, 0.072f, 0.94f);
+            RectTransform bgRect = bgObj.GetComponent<RectTransform>();
+            bgRect.anchorMin = Vector2.zero;
+            bgRect.anchorMax = Vector2.one;
+            bgRect.offsetMin = Vector2.zero;
+            bgRect.offsetMax = Vector2.zero;
+
+            // Subtle top & bottom warm amber hairline edges (1px)
+            Color hairline = new Color(1.0f, 0.439f, 0.133f, 0.26f);
+            for (int edge = 0; edge < 2; edge++)
+            {
+                GameObject lineObj = new GameObject(edge == 0 ? "TopBorder" : "BottomBorder");
+                lineObj.transform.SetParent(stripRoot.transform, false);
+                Image lineImg = lineObj.AddComponent<Image>();
+                lineImg.color = hairline;
+                RectTransform lr = lineObj.GetComponent<RectTransform>();
+                lr.anchorMin = new Vector2(0f, edge == 0 ? 1f : 0f);
+                lr.anchorMax = new Vector2(1f, edge == 0 ? 1f : 0f);
+                lr.pivot = new Vector2(0.5f, edge == 0 ? 1f : 0f);
+                lr.sizeDelta = new Vector2(0f, 1.5f);
+                lr.anchoredPosition = Vector2.zero;
+            }
+
+            // Crisp vibrant-orange left accent bar (#FF7022)
+            GameObject barObj = new GameObject("AccentBar");
+            barObj.transform.SetParent(stripRoot.transform, false);
+            Image barImg = barObj.AddComponent<Image>();
+            barImg.color = HexColor("#FF7022");
+            RectTransform barRect = barObj.GetComponent<RectTransform>();
+            barRect.anchorMin = new Vector2(0f, 0f);
+            barRect.anchorMax = new Vector2(0f, 1f);
+            barRect.pivot = new Vector2(0f, 0.5f);
+            barRect.sizeDelta = new Vector2(6f, 0f);
+            barRect.anchoredPosition = Vector2.zero;
+
+            GameObject txtObj = new GameObject("Label");
+            txtObj.transform.SetParent(stripRoot.transform, false);
+            Text txt = txtObj.AddComponent<Text>();
+            txt.text = "";
+            txt.alignment = TextAnchor.MiddleLeft;
+            txt.color = HexColor("#FAF5EC");
+            txt.fontStyle = FontStyle.Normal;
+            txt.supportRichText = true;
+            txt.fontSize = 19;
+            txt.resizeTextForBestFit = true;
+            txt.resizeTextMinSize = 12;
+            txt.resizeTextMaxSize = 19;
+            txt.font = LoadBrandEditorialFont();
+            RectTransform txtRect = txtObj.GetComponent<RectTransform>();
+            txtRect.anchorMin = Vector2.zero;
+            txtRect.anchorMax = Vector2.one;
+            txtRect.offsetMin = new Vector2(18f, 3f);
+            txtRect.offsetMax = new Vector2(-12f, -3f);
+
+            stripRoot.SetActive(false);
+            return txt;
         }
 
         private static Text CreateEditorialText(string name, Transform parent, Vector3 localPos, Vector3 localEuler,
