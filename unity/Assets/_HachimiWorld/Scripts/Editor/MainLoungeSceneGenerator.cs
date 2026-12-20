@@ -135,6 +135,85 @@ namespace HachimiWorld.Editor
             RunFullPipeline(mode);
         }
 
+        private static void PurgeAllCandelabrasPatch()
+        {
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            string[] targets = { "Bistro_TableCandles", "BackBar_Candles", "WindowSill_BrassCandles", "Secret_AltarCandles" };
+            int removed = 0;
+            foreach (string tName in targets)
+            {
+                GameObject go = GameObject.Find(tName);
+                if (go != null)
+                {
+                    Object.DestroyImmediate(go);
+                    removed++;
+                }
+            }
+            // Also catch any stray object using brass_candleholders
+            foreach (GameObject allGo in Object.FindObjectsOfType<GameObject>(true))
+            {
+                if (allGo != null && allGo.name.ToLowerInvariant().Contains("candle"))
+                {
+                    if (!allGo.name.StartsWith("Baked_"))
+                    {
+                        Object.DestroyImmediate(allGo);
+                        removed++;
+                    }
+                }
+            }
+
+            // Re-balance BackBar_StudioTapeReel cleanly on the now-uncluttered back bar shelf!
+            GameObject reel = GameObject.Find("BackBar_StudioTapeReel");
+            if (reel != null)
+            {
+                reel.transform.position = new Vector3(6.62f, 1.18f, 1.46f);
+                EditorUtility.SetDirty(reel);
+            }
+
+            // Prune destroyed candle renderers from HachimiAmbientLife cleanly
+            HachimiAmbientLife ambient = Object.FindObjectOfType<HachimiAmbientLife>(true);
+            if (ambient != null)
+            {
+                SerializedObject so = new SerializedObject(ambient);
+                SerializedProperty rProp = so.FindProperty("candleFlameRenderers");
+                SerializedProperty iProp = so.FindProperty("candleFlameMatIndices");
+                if (rProp != null && iProp != null)
+                {
+                    var validR = new List<UnityEngine.Object>();
+                    var validI = new List<int>();
+                    for (int k = 0; k < rProp.arraySize; k++)
+                    {
+                        UnityEngine.Object rObj = rProp.GetArrayElementAtIndex(k).objectReferenceValue;
+                        if (rObj != null)
+                        {
+                            validR.Add(rObj);
+                            validI.Add(k < iProp.arraySize ? iProp.GetArrayElementAtIndex(k).intValue : 0);
+                        }
+                    }
+                    rProp.arraySize = validR.Count;
+                    iProp.arraySize = validI.Count;
+                    for (int k = 0; k < validR.Count; k++)
+                    {
+                        rProp.GetArrayElementAtIndex(k).objectReferenceValue = validR[k];
+                        iProp.GetArrayElementAtIndex(k).intValue = validI[k];
+                    }
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    UdonSharpEditorUtility.CopyProxyToUdon(ambient);
+                    EditorUtility.SetDirty(ambient);
+                }
+            }
+
+            EditorSceneManager.SaveOpenScenes();
+            AssetDatabase.SaveAssets();
+
+            var gate = SceneGeometryAuditor.RunFullSceneAudit(true);
+            string artDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                ".gemini", "antigravity", "brain", "01b2a9b3-07bd-436c-83b7-eab632e63b97");
+            CaptureReviewShot(Path.Combine(artDir, "v1_wave2_bar_bottles_ship.png"), new Vector3(4.55f, 1.52f, 1.98f), new Vector3(6.62f, 1.32f, 1.98f), 50f);
+            WriteResult($"SUCCESS: Purged {removed} candelabra object(s)! gatePassed={gate.Passed} Props={gate.PropsAudited} Clips={gate.Clips} Floats={gate.Floats} Overhangs={gate.Overhangs} Sunks={gate.Sunks} BadTilts={gate.BadTilts}");
+        }
+
         private static GameObject SpawnSketchfabAsset(string fbxAssetPath, string objName, Transform parent,
             Vector3 pos, Quaternion rot, Vector3 scale, bool addCollider, bool isStatic)
         {
@@ -814,6 +893,11 @@ namespace HachimiWorld.Editor
                     EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
                     CaptureAuditScreenshots();
                     WriteResult("SUCCESS: Audit only done!");
+                    return;
+                }
+                if (mode == "purge_candelabras")
+                {
+                    PurgeAllCandelabrasPatch();
                     return;
                 }
                 if (mode == "patch_v1_sketchfab_wave2")
