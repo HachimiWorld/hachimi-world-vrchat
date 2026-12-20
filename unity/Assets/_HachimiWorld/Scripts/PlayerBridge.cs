@@ -68,6 +68,7 @@ namespace HachimiWorld
         private bool _autoPlayScheduled = false;
         private bool _autoPlayConsumed = false;
         private float _nextSafeLoadTime = -10f;
+        private float _loadStartedAt = -1f;
         private float _uiTimer = 0f;
         private string _statusPrefix = "等待播放 · 放置黑胶唱片至唱机即可播放";
 
@@ -233,7 +234,9 @@ namespace HachimiWorld
             _queuedShortTitle = "";
 
             _state = StateLoading;
-            _nextSafeLoadTime = Time.realtimeSinceStartup + RateLimitCooldownSeconds;
+            float now = Time.realtimeSinceStartup;
+            _loadStartedAt = now;
+            _nextSafeLoadTime = now + RateLimitCooldownSeconds;
             _statusPrefix = statusToShow;
             if (turntableController != null) turntableController.RefreshVisuals();
             UpdateStatusDisplay();
@@ -420,6 +423,7 @@ namespace HachimiWorld
             if (!hasTV) return;
             CancelInFlightRandom();
             _queuedUrl = null;
+            _loadStartedAt = -1f;
             _state = StatePaused;
             tv._Stop();
         }
@@ -753,6 +757,7 @@ namespace HachimiWorld
             UnityEngine.Debug.Log($"[Hachimi#1641] _TvMediaChange: {urlStr}");
 
             float now = Time.realtimeSinceStartup;
+            _loadStartedAt = now;
             if (_nextSafeLoadTime < now + RateLimitCooldownSeconds)
             {
                 _nextSafeLoadTime = now + RateLimitCooldownSeconds;
@@ -776,6 +781,7 @@ namespace HachimiWorld
         public override void _TvMediaReady()
         {
             base._TvMediaReady();
+            _loadStartedAt = -1f;
 
             int currentEpoch = turntableController != null ? turntableController.GetTrackEpoch() : -1;
             _playingEpoch = _loadingEpoch >= 0 ? _loadingEpoch : currentEpoch;
@@ -890,6 +896,7 @@ namespace HachimiWorld
 
         public override void _TvVideoPlayerError()
         {
+            _loadStartedAt = -1f;
             UnityEngine.Debug.LogWarning($"[Hachimi#1641] AUDIO_ERR err={OUT_ERROR} state={_state} player={GetActivePlayerName()} slot={_lastRequestedSlot}");
 
             if (OUT_ERROR == VideoError.RateLimited)
@@ -984,9 +991,26 @@ namespace HachimiWorld
                     ? (_appliedGainDb >= 0f ? $" (+{_appliedGainDb:F1}dB)" : $" ({_appliedGainDb:F1}dB)")
                     : "";
                 bool hasAudible = turntableController != null && turntableController.HasAudibleTrack();
-                string leftStatus = (hasAudible && IsTransitioningTrack() && transitionBannerRoot != null)
-                    ? $"正在播放 · {GetActivePlayerName()}"
-                    : _statusPrefix;
+                string leftStatus;
+                if (hasAudible && IsTransitioningTrack() && transitionBannerRoot != null)
+                {
+                    leftStatus = $"正在播放 · {GetActivePlayerName()}";
+                }
+                else if (!hasAudible && _state == StateLoading)
+                {
+                    int elapsed = GetLoadElapsedSeconds();
+                    string loadingName = !string.IsNullOrEmpty(_loadingShortTitle)
+                        ? _loadingShortTitle
+                        : (turntableController != null ? TruncateShortTitle(turntableController.GetTargetTrackTitle(), 10) : "");
+                    string phase = elapsed >= 12 ? $" · {elapsed}s（解析中，约 15–20s）" : $" · {elapsed}s";
+                    leftStatus = !string.IsNullOrEmpty(loadingName)
+                        ? $"正在加载《{loadingName}》{phase}"
+                        : $"正在加载音频{phase}";
+                }
+                else
+                {
+                    leftStatus = _statusPrefix;
+                }
                 if (playbackTelemetryRightText != null)
                 {
                     playbackStatusText.text = leftStatus;
@@ -1003,6 +1027,12 @@ namespace HachimiWorld
                     playbackStatusText.text = $"{leftStatus} · {modeStr} · {timeStr} · VOL {volStr}{rgStr}";
                 }
             }
+        }
+
+        private int GetLoadElapsedSeconds()
+        {
+            if (_loadStartedAt < 0f) return 0;
+            return Mathf.Max(0, Mathf.FloorToInt(Time.realtimeSinceStartup - _loadStartedAt));
         }
 
         private void UpdateTransitionBanner()
@@ -1028,10 +1058,12 @@ namespace HachimiWorld
 
                 if (hasTV && tv.IsLoadingMedia)
                 {
+                    int elapsed = GetLoadElapsedSeconds();
+                    string elapsedTag = elapsed >= 12 ? $"（{elapsed}s，解析中）" : $"（{elapsed}s）";
                     string skipName = TruncateShortTitle(_loadingShortTitle, 10);
                     string skipPart = !string.IsNullOrEmpty(skipName)
-                        ? $"<color=#B8A997>↻ 跳过《{skipName}》加载中</color>"
-                        : "<color=#B8A997>↻ 等待前序加载结束</color>";
+                        ? $"<color=#B8A997>↻ 跳过《{skipName}》{elapsedTag}</color>"
+                        : $"<color=#B8A997>↻ 等待前序加载{elapsedTag}</color>";
                     transitionBannerText.text = $"{skipPart}  <color=#FF7022>→</color>  {queuedPart}";
                 }
                 else
@@ -1047,14 +1079,18 @@ namespace HachimiWorld
                 bool hasAudible = turntableController != null && turntableController.HasAudibleTrack();
                 string loadingName = !string.IsNullOrEmpty(_loadingShortTitle)
                     ? _loadingShortTitle
-                    : (turntableController != null ? TruncateShortTitle(turntableController.GetTargetTrackTitle(), 16) : "");
+                    : (turntableController != null ? TruncateShortTitle(turntableController.GetTargetTrackTitle(), 14) : "");
 
                 if (hasAudible)
                 {
+                    int elapsed = GetLoadElapsedSeconds();
+                    string phase = elapsed >= 12
+                        ? $"<color=#B8A997>  ·  {elapsed}s（音频解析中，约需 15–20s）</color>"
+                        : $"<color=#B8A997>  ·  {elapsed}s</color>";
                     transitionBannerRoot.SetActive(true);
                     transitionBannerText.text = !string.IsNullOrEmpty(loadingName)
-                        ? $"<color=#FF9F5A>↻ 正在切歌：</color><color=#FAF5EC>《{loadingName}》</color><color=#B8A997>  ·  加载中</color>"
-                        : "<color=#FF9F5A>↻ 正在加载新曲……</color>";
+                        ? $"<color=#FF9F5A>↻ 正在切歌：</color><color=#FAF5EC>《{loadingName}》</color>{phase}"
+                        : $"<color=#FF9F5A>↻ 正在加载新曲</color>{phase}";
                 }
                 else
                 {
