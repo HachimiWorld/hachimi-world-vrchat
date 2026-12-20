@@ -203,7 +203,8 @@ namespace HachimiWorld.Editor
                 }
             }
 
-            EditorSceneManager.SaveOpenScenes();
+            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
             AssetDatabase.SaveAssets();
 
             var gate = SceneGeometryAuditor.RunFullSceneAudit(true);
@@ -443,10 +444,10 @@ namespace HachimiWorld.Editor
                     new Vector3(6.62f, 1.180f, 2.68f), Quaternion.Euler(0f, 0f, 0f), Vector3.one * 0.90f, false, true);
             }
 
-            EditorSceneManager.SaveOpenScenes();
+            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            bool savedOk = EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
             AssetDatabase.SaveAssets();
-
-            // 4. Hard Geometry Gate + 3 Close-Up Visual Verification Shots!
+            Debug.Log($"[HachimiWorld] Sketchfab Wave 2 SaveScene({ScenePath}) -> {savedOk}");
             var gate = SceneGeometryAuditor.RunFullSceneAudit(true);
             string artDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
@@ -2625,13 +2626,10 @@ namespace HachimiWorld.Editor
                 new Vector3(0.58f, 0f, -1.92f), Quaternion.Euler(0f, -98f, 0f), Vector3.one * 0.86f, matArmchair, true);
             CreateVrcSeat("Seat_Bistro_E", decorRoot.transform,
                 new Vector3(0.55f, 0.38f, -1.92f), -98f, new Vector3(0.35f, 0.05f, -1.15f), new Vector3(0.42f, 0.06f, 0.40f));
-            // Bistro Tabletop Props (Y = 0.685m): 4 balanced café quadrants — Interactive Steaming V60 Pour-Over, Plated Basque Cheesecake w/ Brass Fork, Brass Candles & Latte!
+            // Bistro Tabletop Props (Y = 0.685m): Interactive Steaming V60 Pour-Over & Plated Basque Cheesecake w/ Brass Fork
             GameObject bistroCoffee = SpawnHero("Hero_PourOverCoffee", "Bistro_PourOverCoffee", decorRoot.transform,
                 new Vector3(-0.50f, 0.685f, -1.78f), Quaternion.Euler(0f, 24f, 0f), Vector3.one * 0.90f, mats, false);
             SetupCoffeeSteam(bistroCoffee, mats);
-            GameObject bistroCandles = SpawnCC0Auto("brass_candleholders", "Bistro_TableCandles", decorRoot.transform,
-                new Vector3(-0.12f, 0.685f, -2.31f), Quaternion.Euler(0f, 10f, 0f), Vector3.one * 0.36f, false, false);
-            CollectEmissiveSlots(bistroCandles, "flame", s6CandleFlames, s6CandleMatIdx);
             SpawnHero("Hero_HoneyCheesecakePlate", "Bistro_CheesecakePlate", decorRoot.transform,
                 new Vector3(-0.04f, 0.685f, -1.84f), Quaternion.Euler(0f, -35f, 0f), Vector3.one * 1.05f, mats, true);
 
@@ -3051,12 +3049,9 @@ namespace HachimiWorld.Editor
                 new Vector3(6.64f, 1.18f, 3.18f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.95f, true, false);
             // #1729 Hero Back-Bar Vintage Stereo Tube Hi-Fi Amplifier with Live Swinging Twin Analog VU Needles!
             SetupBackBarHiFiTubeAmp(decorRoot.transform, new Vector3(6.60f, 1.18f, 2.15f), specVis, ttCtrl, mats);
-            GameObject backBarCandles = SpawnCC0Auto("brass_candleholders", "BackBar_Candles", decorRoot.transform,
-                new Vector3(6.62f, 1.18f, 1.70f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.44f, false, false);
-            CollectEmissiveSlots(backBarCandles, "flame", s6CandleFlames, s6CandleMatIdx);
-            // Audiophile Symmetry on Back-Bar: 7" NAB Studio Tape Reel (South, cleanly clear of WineBottles_L & BackBar_Candles!)
+            // Audiophile Symmetry on Back-Bar: 7" NAB Studio Tape Reel (South, balanced between Whisky Set & Tube Amp)
             SpawnHero("Hero_ReelToReelSpool", "BackBar_StudioTapeReel", decorRoot.transform,
-                new Vector3(6.62f, 1.18f, 1.24f), Quaternion.Euler(0f, -84f, 0f), Vector3.one * 1.10f, mats, true);
+                new Vector3(6.62f, 1.18f, 1.46f), Quaternion.Euler(0f, -84f, 0f), Vector3.one * 1.10f, mats, true);
             // Curated Walnut Velvet LP Brush + Amber Stylus-Cleaner Bottle + Brass 45 Adapter Puck on Back Bar!
             SpawnHero("Hero_VinylCareKit", "BackBar_VinylCareKit", decorRoot.transform,
                 new Vector3(6.62f, 1.18f, 2.68f), Quaternion.Euler(0f, -90f, 0f), Vector3.one * 1.12f, mats, true);
@@ -3286,10 +3281,7 @@ namespace HachimiWorld.Editor
             SpawnHero("Hero_SofaThrowBlanket", "Lounge_SofaThrowBlanket", loungeRoot.transform,
                 new Vector3(-5.15f, 0.024f, 0.85f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 1.25f, mats, true, mats["PillowTerracotta"]);
 
-            // West Window Walnut Sill Bench Storytelling Props (Glowing Brass Candles, Encyclopedia Books, Succulent — stray peeking cushion removed!)
-            GameObject sillCandles = SpawnCC0Auto("brass_candleholders", "WindowSill_BrassCandles", loungeRoot.transform,
-                new Vector3(-6.76f, 0.42f, 0.85f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.48f, false, false);
-            CollectEmissiveSlots(sillCandles, "flame", s6CandleFlames, s6CandleMatIdx);
+            // West Window Walnut Sill Bench Storytelling Props (Encyclopedia Books, Headphone Stand, Succulent)
             SpawnCC0Auto("book_encyclopedia_set_01", "WindowSill_Books", loungeRoot.transform,
                 new Vector3(-6.78f, 0.42f, -0.45f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.85f, true, false);
             // Sprint 21 S21.4: Sculpted Omega Bentwood Walnut & Brass Headphone Stand with draped Studio Headphones on wide-open South West_SillBench bay (+32cm South of Metronome, +1.1m clear of MungBeanBag)!
@@ -4035,9 +4027,6 @@ namespace HachimiWorld.Editor
                 shrineMamboHat.transform.localRotation = Quaternion.Euler(4f, 18f, -10f);
                 shrineMamboHat.transform.localScale = Vector3.one * 0.76f;
             }
-            GameObject secretCandles = SpawnCC0Auto("brass_candleholders", "Secret_AltarCandles", secretRoot.transform,
-                new Vector3(6.24f, 0.740f, -3.86f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 0.28f, false, false);
-            CollectEmissiveSlots(secretCandles, "flame", s6CandleFlames, s6CandleMatIdx);
             GameObject secretCassette = SpawnHero("Hero_404CassetteDeck", "Secret_AltarCassette", secretRoot.transform,
                 new Vector3(6.18f, 0.740f, -3.30f), Quaternion.Euler(0f, -86f, 0f), Vector3.one * 0.90f, mats, false);
             SetupSecret404CassetteDeck(secretCassette);
