@@ -916,7 +916,10 @@ namespace HachimiWorld
                 randomModeButtonLabel.text = _randomMode ? "随机轮播" : "顺序连播";
             }
 
-            string stateTag = _isPlaying ? "▶  NOW PLAYING" : "⏸  READY / PAUSED";
+            bool isLoadingOrQueued = playerBridge != null && playerBridge.IsLoadingOrQueued();
+            string stateTag = isLoadingOrQueued
+                ? "↻  LOADING"
+                : (_isPlaying ? "▶  NOW PLAYING" : "⏸  READY / PAUSED");
 
             if (_isCustomUrl)
             {

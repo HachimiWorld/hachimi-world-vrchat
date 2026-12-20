@@ -133,6 +133,11 @@ namespace HachimiWorld
 
         #region Track Scheduling & FSM Transitions
 
+        public bool IsLoadingOrQueued()
+        {
+            return IsTransitioningTrack();
+        }
+
         private bool IsTransitioningTrack()
         {
             return _state == StateFetchingRandom || _state == StateCooldownWait || _state == StateLoading;
@@ -198,6 +203,7 @@ namespace HachimiWorld
             {
                 _state = StateCooldownWait;
                 _statusPrefix = FormatQueuedWaitStatus(now);
+                if (turntableController != null) turntableController.RefreshVisuals();
                 UpdateStatusDisplay();
             }
         }
@@ -226,6 +232,7 @@ namespace HachimiWorld
             _state = StateLoading;
             _nextSafeLoadTime = Time.realtimeSinceStartup + RateLimitCooldownSeconds;
             _statusPrefix = statusToShow;
+            if (turntableController != null) turntableController.RefreshVisuals();
             UpdateStatusDisplay();
 
             tv.ChangeMedia(urlToLoad, VRCUrl.Empty, titleToLoad);
@@ -394,8 +401,10 @@ namespace HachimiWorld
             {
                 CancelInFlightRandom();
                 _queuedUrl = null;
+                _queuedShortTitle = "";
                 _state = StatePaused;
                 _statusPrefix = $"已暂停 · {GetActivePlayerName()}";
+                if (turntableController != null) turntableController.RefreshVisuals();
                 UpdateStatusDisplay();
                 return;
             }
@@ -467,6 +476,7 @@ namespace HachimiWorld
             _pendingRandomSlot = _randomSlotCursor;
             _state = StateFetchingRandom;
             _statusPrefix = "正在从全站曲库抽取曲目……";
+            if (turntableController != null) turntableController.RefreshVisuals();
             UpdateStatusDisplay();
 
             UnityEngine.Debug.Log($"[Hachimi#1641] RANDOM_NEXT_REQ slot={_pendingRandomSlot} url={nextUrl.Get()}");
@@ -754,6 +764,7 @@ namespace HachimiWorld
                 _statusPrefix = !string.IsNullOrEmpty(_loadingShortTitle)
                     ? $"正在加载《{_loadingShortTitle}》……"
                     : $"正在加载音频（{GetActivePlayerName()}）……";
+                if (turntableController != null) turntableController.RefreshVisuals();
             }
             UpdateStatusDisplay();
         }
@@ -777,7 +788,11 @@ namespace HachimiWorld
             }
 
             UnityEngine.Debug.Log($"[Hachimi#1641] AUDIO_READY epoch={_playingEpoch} dur={tv.videoDuration:F1}s player={GetActivePlayerName()} rg={_appliedGainDb:F2}dB slot={_lastRequestedSlot}");
-            if (turntableController != null) turntableController.SyncVisualPlayState(true);
+            if (turntableController != null)
+            {
+                turntableController.SyncVisualPlayState(true);
+                turntableController.RefreshVisuals();
+            }
 
             // Auto-heal stale channel metadata if actual duration differs from cached duration
             if (chartManager != null && turntableController != null && !turntableController.IsPlayingRandomTrack())
@@ -811,7 +826,11 @@ namespace HachimiWorld
             if (IsTransitioningTrack() || tv.IsLoadingMedia) return;
             _state = StatePaused;
             _statusPrefix = $"已暂停 · {GetActivePlayerName()}";
-            if (turntableController != null) turntableController.SyncVisualPlayState(false);
+            if (turntableController != null)
+            {
+                turntableController.SyncVisualPlayState(false);
+                turntableController.RefreshVisuals();
+            }
             UpdateStatusDisplay();
         }
 
@@ -820,7 +839,11 @@ namespace HachimiWorld
             if (IsTransitioningTrack() || tv.IsLoadingMedia) return;
             _state = StatePaused;
             _statusPrefix = $"已停止 · {GetActivePlayerName()}";
-            if (turntableController != null) turntableController.SyncVisualPlayState(false);
+            if (turntableController != null)
+            {
+                turntableController.SyncVisualPlayState(false);
+                turntableController.RefreshVisuals();
+            }
             UpdateStatusDisplay();
         }
 
@@ -886,7 +909,11 @@ namespace HachimiWorld
                 _statusPrefix = $"无法播放（{OUT_ERROR}）：可点击「重试」或切换曲目";
             }
 
-            if (turntableController != null) turntableController.SyncVisualPlayState(false);
+            if (turntableController != null)
+            {
+                turntableController.SyncVisualPlayState(false);
+                turntableController.RefreshVisuals();
+            }
             UpdateStatusDisplay();
         }
 
@@ -924,12 +951,12 @@ namespace HachimiWorld
                 float displayVol = _userVolume >= 0f ? _userVolume : tv.volume;
                 string volStr = tv.mute ? "MUTE" : $"{Mathf.RoundToInt(displayVol * 100f)}%";
                 string rgStr = Mathf.Abs(_appliedGainDb) > 0.05f
-                    ? (_appliedGainDb >= 0f ? $" · RG +{_appliedGainDb:F1}dB" : $" · RG {_appliedGainDb:F1}dB")
+                    ? (_appliedGainDb >= 0f ? $" (+{_appliedGainDb:F1}dB)" : $" ({_appliedGainDb:F1}dB)")
                     : "";
                 if (playbackTelemetryRightText != null)
                 {
                     playbackStatusText.text = _statusPrefix;
-                    playbackTelemetryRightText.text = $"{timeStr}  <color=#6E665C>|</color>  VOL {volStr}{rgStr}";
+                    playbackTelemetryRightText.text = $"{timeStr} <color=#6E665C>|</color> VOL {volStr}{rgStr}";
                 }
                 else
                 {
