@@ -426,7 +426,7 @@ namespace HachimiWorld
             }
 
             string revPart = listRev > 0 ? $" · #{listRev}" : "";
-            string timePart = string.IsNullOrEmpty(updatedAt) ? "" : $" · {updatedAt.Substring(11)} UTC";
+            string timePart = (string.IsNullOrEmpty(updatedAt) || updatedAt.Length < 16) ? "" : $" · {updatedAt.Substring(11)} UTC";
             if (queuedCovers > 0)
             {
                 _nextCoverCursor = 0;
@@ -712,7 +712,9 @@ namespace HachimiWorld
                 _coversFailedCount++;
             }
             string url = result != null && result.Url != null ? result.Url.Get() : "";
-            Debug.LogWarning($"[Hachimi#1641] COVER_ERR wall={wallSlot} err={result.Error} msg={result.ErrorMessage} url={url}");
+            string errStr = result != null ? result.Error.ToString() : "NullResult";
+            string errMsg = result != null ? result.ErrorMessage : "";
+            Debug.LogWarning($"[Hachimi#1641] COVER_ERR wall={wallSlot} err={errStr} msg={errMsg} url={url}");
             SendCustomEventDelayedSeconds(nameof(DownloadNextCover), coverThrottleSeconds);
         }
 

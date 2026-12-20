@@ -104,6 +104,7 @@ namespace HachimiWorld
         private float _loadingGainDb = 0f;
         private float _stagedGainDb = 0f;
         private bool _suppressNextPlayForSkip = false;
+        private bool _hasUnmatchedRemoteReady = false;
 
         public override void Start()
         {
@@ -234,6 +235,7 @@ namespace HachimiWorld
             _queuedShortTitle = "";
 
             _state = StateLoading;
+            _hasUnmatchedRemoteReady = false;
             float now = Time.realtimeSinceStartup;
             _loadStartedAt = now;
             _nextSafeLoadTime = now + RateLimitCooldownSeconds;
@@ -260,10 +262,12 @@ namespace HachimiWorld
             _stagedGainDb = clamped;
             _loadingEpoch = newTrackEpoch;
 
-            // Late-joiner edge case: ProTV already fired _TvMediaReady() before TurntableController synced.
-            // No outgoing song exists, so align epoch and apply ReplayGain immediately.
-            if (hasTV && _playingEpoch <= 0 && newTrackEpoch > 0 && _state == StatePlaying && !tv.IsLoadingMedia)
+            // Late-joiner OR rare remote catch-up: ProTV already fired _TvMediaReady() before TurntableController synced.
+            // Only apply immediately if no outgoing song is active (_playingEpoch <= 0) OR _TvMediaReady arrived with an unmatched epoch!
+            if (hasTV && newTrackEpoch > _playingEpoch && _state == StatePlaying && !tv.IsLoadingMedia &&
+                (_playingEpoch <= 0 || _hasUnmatchedRemoteReady))
             {
+                _hasUnmatchedRemoteReady = false;
                 _playingEpoch = newTrackEpoch;
                 _loadingGainDb = clamped;
                 _appliedGainDb = clamped;
@@ -404,18 +408,17 @@ namespace HachimiWorld
 
         private void PauseOrCancelPending()
         {
-            if (_state == StateCooldownWait || _state == StateFetchingRandom)
+            CancelInFlightRandom();
+            _queuedUrl = null;
+            _queuedShortTitle = "";
+            _state = StatePaused;
+            _statusPrefix = $"已暂停 · {GetActivePlayerName()}";
+            if (hasTV && !tv.IsLoadingMedia && tv.IsPlaying)
             {
-                CancelInFlightRandom();
-                _queuedUrl = null;
-                _queuedShortTitle = "";
-                _state = StatePaused;
-                _statusPrefix = $"已暂停 · {GetActivePlayerName()}";
-                if (turntableController != null) turntableController.RefreshVisuals();
-                UpdateStatusDisplay();
-                return;
+                tv._Pause();
             }
-            tv._Pause();
+            if (turntableController != null) turntableController.RefreshVisuals();
+            UpdateStatusDisplay();
         }
 
         public void StopPlayback()
@@ -758,6 +761,7 @@ namespace HachimiWorld
 
             float now = Time.realtimeSinceStartup;
             _loadStartedAt = now;
+            _hasUnmatchedRemoteReady = false;
             if (_nextSafeLoadTime < now + RateLimitCooldownSeconds)
             {
                 _nextSafeLoadTime = now + RateLimitCooldownSeconds;
@@ -783,8 +787,24 @@ namespace HachimiWorld
             base._TvMediaReady();
             _loadStartedAt = -1f;
 
+            int prevPlayingEpoch = _playingEpoch;
             int currentEpoch = turntableController != null ? turntableController.GetTrackEpoch() : -1;
             _playingEpoch = _loadingEpoch >= 0 ? _loadingEpoch : currentEpoch;
+
+            // If the user explicitly paused while this track was in-flight, keep playback paused
+            // rather than unpausing the turntable or committing a mismatched track snapshot.
+            if (_state == StatePaused)
+            {
+                _suppressNextPlayForSkip = true;
+                if (turntableController != null && _loadingEpoch == currentEpoch)
+                {
+                    _appliedGainDb = _loadingGainDb;
+                    ApplyEffectiveVolume();
+                    turntableController.CommitPlayingTrackSnapshot();
+                }
+                UpdateStatusDisplay();
+                return;
+            }
 
             // If the user already queued a newer track while this superseded track was loading:
             // suppress audio playback of this skipped track (paused synchronously in _TvPlay) and
@@ -802,6 +822,9 @@ namespace HachimiWorld
             }
 
             _suppressNextPlayForSkip = false;
+            // Detect rare remote ordering where _TvMediaReady finishes before TurntableController.OnDeserialization bumps epoch.
+            _hasUnmatchedRemoteReady = !IsTVOwner && prevPlayingEpoch > 0 && currentEpoch <= prevPlayingEpoch;
+
             // Commit loading track's ReplayGain atomically right before the new track starts playing!
             _appliedGainDb = _loadingGainDb;
             ApplyEffectiveVolume();
@@ -833,10 +856,10 @@ namespace HachimiWorld
 
         public override void _TvPlay()
         {
-            if (_suppressNextPlayForSkip && _state == StateCooldownWait)
+            if (_suppressNextPlayForSkip && (_state == StateCooldownWait || _state == StatePaused))
             {
                 _suppressNextPlayForSkip = false;
-                if (IsTVOwner)
+                if (IsTVOwner || _queuedUrl != null || _state == StatePaused)
                 {
                     tv._Pause();
                 }
@@ -901,10 +924,19 @@ namespace HachimiWorld
 
             if (OUT_ERROR == VideoError.RateLimited)
             {
-                _nextSafeLoadTime = Time.realtimeSinceStartup + 6.5f;
+                float now = Time.realtimeSinceStartup;
+                _nextSafeLoadTime = now + 6.5f;
                 if (_state != StateCooldownWait)
                 {
-                    if (IsTVOwner && _loadingUrl != null && !string.IsNullOrEmpty(_loadingUrl.Get()))
+                    // ProTV 3 automatically schedules its own 6s retry on RateLimited (TVErrorState.RETRY / IsLoadingMedia).
+                    // Keep StateLoading so we never collide with ProTV's built-in retry or self-suppress the retried track!
+                    if (hasTV && (tv.IsLoadingMedia || tv.errorState == TVErrorState.RETRY))
+                    {
+                        _state = StateLoading;
+                        _loadStartedAt = now;
+                        _statusPrefix = "触发切歌限流，约 6 秒后自动重试……";
+                    }
+                    else if (IsTVOwner && _loadingUrl != null && !string.IsNullOrEmpty(_loadingUrl.Get()))
                     {
                         _queuedEpoch = _loadingEpoch;
                         _queuedUrl = _loadingUrl;
@@ -912,7 +944,7 @@ namespace HachimiWorld
                         _queuedShortTitle = _loadingShortTitle;
                         _queuedStatus = _loadingStatus;
                         _state = StateCooldownWait;
-                        _statusPrefix = FormatQueuedWaitStatus(Time.realtimeSinceStartup);
+                        _statusPrefix = FormatQueuedWaitStatus(now);
                     }
                     else
                     {
