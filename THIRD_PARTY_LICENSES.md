@@ -20,6 +20,16 @@ This project includes or depends on the following third-party open-source assets
 - **Location**: `unity/Assets/_HachimiWorld/Textures/Telescope/TelescopePeek_CommunityTeio.jpg`
 - **Usage**: Included with author attribution for the 2F loft brass telescope Easter egg in Hachimi Vinyl Lounge.
 
+### 4. Sketchfab Models
+- **Authors**: Glowbox 3D, Francesco Coldesina, Helyeouka, thebiz (CC BY 4.0); Loïc Norgeot (CC BY-NC 4.0, no commercial use)
+- **Location**: `unity/Assets/_HachimiWorld/Models/Sketchfab/`
+- **Links and changes**: see [`CREDITS.md`](./CREDITS.md)
+
+### 5. Rain Recordings
+- **Authors**: XeonFolf, alxl ([OpenGameArt](https://opengameart.org/))
+- **Location**: `unity/Assets/_HachimiWorld/Audio/Ambient/Amb_RainOutside_Loop.wav`, `Amb_RainOnWindow_Loop.wav`
+- **License**: CC0 1.0 Universal
+
 ---
 
 ## Restored via VRChat Creator Companion (VPM) — Not Redistributed Here

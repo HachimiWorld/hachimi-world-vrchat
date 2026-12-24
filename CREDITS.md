@@ -23,9 +23,14 @@ All scanned 3D furniture, foliage, props, and 2K PBR materials below are sourced
 - **[Mid Century Modern Floor Lamp](https://sketchfab.com/3d-models/mid-century-modern-floor-lamp-31eea7d54bfe4127adcc422b84d1b190)** by **thebiz** — Licensed under [CC Attribution 4.0 (CC-BY)](https://creativecommons.org/licenses/by/4.0/)
 - **[Ship in a bottle](https://sketchfab.com/3d-models/ship-in-a-bottle-9ddbc5b32da94bafbfdb56e1f6be9a38)** by **Loïc Norgeot** — Licensed under [CC Attribution-NonCommercial 4.0 (CC-BY-NC)](https://creativecommons.org/licenses/by-nc/4.0/)
 
+Changes: polygon counts were reduced, sizes, colours and materials were adjusted, and only parts of some models are used.
+
 ## Community Art & Audio
 - **Telescope Peephole Illustration**: 插画 `@W溶于水W` (community contributor)
-- **Typography**: `LXGW WenKai Lite` (SIL Open Font License 1.1)
+- **Songs**: 基米天堂的全体入驻创作者 — every song played in the lounge was uploaded to [hachimi.world](https://hachimi.world) by its remix creator
+- **Rain on the terrace**: [AMB Rain Loop 2](https://opengameart.org/content/amb-rain-loop-2) by **XeonFolf** — CC0
+- **Rain on the window**: [Rain on Window Loop](https://opengameart.org/content/rain-on-window-loop) by **alxl** — CC0
+- **Typography**: `LXGW WenKai Lite` (SIL Open Font License 1.1); `Alimama FangYuanTi` (free for commercial use, world cover only)
 
 ## VRChat Open-Source Systems
 - **ProTV 3** by ArchiTechAnon (MIT / VRChat VPM)
